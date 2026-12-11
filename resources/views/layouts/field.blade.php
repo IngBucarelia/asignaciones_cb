@@ -71,12 +71,18 @@
                 </span>
             </div>
 
-            <div x-data="{ online: navigator.onLine }"
-                 x-on:online.window="online = true"
-                 x-on:offline.window="online = false"
+            <div x-data="{ online: navigator.onLine, offlineAuth: {{ session('is_offline_auth') ? 'true' : 'false' }} }"
+                 x-show="offlineAuth || !online"
+                 x-cloak
                  class="mt-3">
-                <div x-show="!online" x-cloak class="rounded-xl bg-amber-400 px-3 py-2 text-xs font-semibold text-amber-950">
+                <div x-show="offlineAuth && !online" class="rounded-xl bg-amber-500 px-3 py-2 text-xs font-semibold text-amber-950">
+                    Modo sin conexión · sesión offline
+                </div>
+                <div x-show="!offlineAuth && !online" class="rounded-xl bg-amber-400 px-3 py-2 text-xs font-semibold text-amber-950">
                     Sin conexión · trabajando con almacenamiento local
+                </div>
+                <div x-show="online" x-cloak class="rounded-xl bg-green-500 px-3 py-2 text-xs font-semibold text-green-950">
+                    Conectado · sincronizando
                 </div>
             </div>
         </header>
@@ -264,6 +270,7 @@
         }
     </script>
     <script src="/js/nfc-service.js?v=8"></script>
+    <script src="/js/nfc-encryption.js?v=8"></script>
     <script src="/js/offline-sync.js?v=8"></script>
     @stack('scripts')
     {{-- Alpine se inserta al final y después de los scripts de la vista para

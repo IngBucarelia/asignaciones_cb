@@ -134,6 +134,10 @@
                         <dt class="text-[10px] font-bold uppercase tracking-wider text-sky-500">Peso (kg)</dt>
                         <dd class="mt-1 text-lg font-black text-sky-900" x-text="datos ? datos.peso : '—'"></dd>
                     </div>
+                    <div class="col-span-2 rounded-xl bg-sky-50 px-3 py-2 ring-1 ring-sky-100">
+                        <dt class="text-[10px] font-bold uppercase tracking-wider text-sky-500">Placa</dt>
+                        <dd class="mt-1 font-bold text-sky-900" x-text="datos ? (datos.placa || '—') : '—'"></dd>
+                    </div>
                     <div class="col-span-2 rounded-xl bg-slate-50 px-3 py-2">
                         <dt class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Fecha / hora del conductor</dt>
                         <dd class="mt-1 font-bold text-slate-900" x-text="datos ? datos.fecha_hora_conductor : '—'"></dd>

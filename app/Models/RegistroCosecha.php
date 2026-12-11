@@ -25,6 +25,7 @@ class RegistroCosecha extends Model
         'conductor_id',
         'numero_racimos',
         'peso',
+        'placa',
         'fecha_hora_conductor',
     ];
 

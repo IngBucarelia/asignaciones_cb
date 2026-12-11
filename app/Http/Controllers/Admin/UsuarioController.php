@@ -35,6 +35,7 @@ class UsuarioController extends Controller
             'email' => ['required', 'email', 'max:150', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'role' => ['required', Rule::in(User::ROLES)],
+            'placa' => ['nullable', 'string', 'max:50'],
         ]);
 
         User::create($data);
@@ -63,6 +64,7 @@ class UsuarioController extends Controller
             ],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
             'role' => ['required', Rule::in(User::ROLES)],
+            'placa' => ['nullable', 'string', 'max:50'],
         ]);
 
         if (blank($data['password'] ?? null)) {

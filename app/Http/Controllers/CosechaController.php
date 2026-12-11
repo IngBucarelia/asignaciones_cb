@@ -144,6 +144,7 @@ class CosechaController extends Controller
             ],
             'numero_racimos' => ['required', 'integer', 'min:0'],
             'peso' => ['required', 'numeric', 'min:0'],
+            'placa' => ['nullable', 'string', 'max:50'],
             'fecha_hora_conductor' => ['required', 'date'],
         ]);
 
@@ -162,6 +163,7 @@ class CosechaController extends Controller
                     'conductor_id' => $data['conductor_id'],
                     'numero_racimos' => $data['numero_racimos'],
                     'peso' => $data['peso'],
+                    'placa' => $data['placa'] ?? null,
                     'fecha_hora_conductor' => $data['fecha_hora_conductor'],
                 ]);
             } else {
@@ -169,6 +171,14 @@ class CosechaController extends Controller
             }
 
             $registro->save();
+            
+            // Actualizar la placa en el perfil del conductor si se proporcionó
+            if (!empty($data['placa'])) {
+                $conductor = User::find($data['conductor_id']);
+                if ($conductor && $conductor->isConductor()) {
+                    $conductor->update(['placa' => $data['placa']]);
+                }
+            }
         }
 
         return response()->json([

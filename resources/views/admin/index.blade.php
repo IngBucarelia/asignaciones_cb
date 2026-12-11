@@ -349,6 +349,9 @@
                                             <p><span class="font-bold text-slate-800">Código único:</span> <span class="break-all font-mono">{{ $registro->batch_uuid }}</span></p>
                                             <p><span class="font-bold text-slate-800">Corte supervisor:</span> {{ optional($registro->fecha_hora_supervisor)->format('d/m/Y H:i:s') ?? '—' }}</p>
                                             <p><span class="font-bold text-slate-800">Registro conductor:</span> {{ optional($registro->fecha_hora_conductor)->format('d/m/Y H:i:s') ?? '—' }}</p>
+                                            @if ($registro->placa)
+                                                <p><span class="font-bold text-slate-800">Placa:</span> {{ $registro->placa }}</p>
+                                            @endif
                                         </div>
                                     </div>
                                 </td>

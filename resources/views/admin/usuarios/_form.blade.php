@@ -26,6 +26,7 @@
             Rol <span class="text-red-600">*</span>
         </label>
         <select id="role" name="role" required
+                x-data x-model="$el.form.querySelector('[name=placa_wrapper]').hidden = $el.value !== 'conductor'"
                 class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm shadow-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
             @foreach ($roles as $rol)
                 <option value="{{ $rol }}" @selected(old('role', $usuario->role ?? \App\Models\User::ROLE_CONDUCTOR) === $rol)>
@@ -33,6 +34,16 @@
                 </option>
             @endforeach
         </select>
+    </div>
+
+    <div name="placa_wrapper" @if(old('role', $usuario->role ?? \App\Models\User::ROLE_CONDUCTOR) !== \App\Models\User::ROLE_CONDUCTOR) hidden @endif>
+        <label for="placa" class="mb-1 block text-sm font-semibold text-slate-700">
+            Placa del vehículo
+        </label>
+        <input id="placa" name="placa" type="text"
+               value="{{ old('placa', $usuario->placa ?? '') }}"
+               placeholder="Ej. ABC123"
+               class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm shadow-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
     </div>
 
     <div>

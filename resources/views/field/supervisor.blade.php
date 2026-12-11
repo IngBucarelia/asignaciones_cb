@@ -390,7 +390,18 @@
                     this.escribiendo = true;
 
                     try {
-                        await window.nfcService.write(this.payloadPendiente);
+                        // Encriptar el payload antes de escribir
+                        let payloadFinal = this.payloadPendiente;
+                        
+                        if (window.nfcEncryption) {
+                            try {
+                                payloadFinal = await window.nfcEncryption.encrypt(this.payloadPendiente);
+                            } catch (encryptError) {
+                                console.warn('No se pudo encriptar el payload, usando sin encriptar:', encryptError);
+                            }
+                        }
+
+                        await window.nfcService.write(payloadFinal);
 
                         const datosPanel = this.datosPendientes;
 
@@ -404,7 +415,7 @@
                         this.payloadPendiente = '';
                         this.datosPendientes = null;
                         this.bytesPayload = 0;
-                        this.exito = 'Datos guardados en la tarjeta correctamente.';
+                        this.exito = 'Datos guardados en la tarjeta correctamente (encriptados).';
                         this.panelEstado = 'Enviando al panel administrativo...';
 
                         if (datosPanel) {

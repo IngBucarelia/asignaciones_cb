@@ -34,12 +34,17 @@
                 </div>
             @endif
 
-            <form method="POST" action="{{ route('login.attempt') }}" class="space-y-4">
+            <form method="POST" action="{{ route('login.attempt') }}" x-data="{ offline: false, savedCredentials: null }" x-init="initOfflineLogin()" class="space-y-4">
                 @csrf
+                
+                <div x-show="offline" x-cloak class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                    <p class="font-bold">Modo sin conexión</p>
+                    <p class="mt-1">Estás utilizando credenciales guardadas localmente. Se te pedirá validar con el servidor al recuperar la conexión.</p>
+                </div>
 
                 <div>
                     <label for="email" class="mb-1 block text-sm font-semibold text-slate-700">Correo electrónico</label>
-                    <input id="email" name="email" type="email" value="{{ old('email') }}" required autofocus autocomplete="username"
+                    <input id="email" name="email" type="email" x-model="formData.email" required autofocus autocomplete="username"
                            class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm shadow-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30"
                            placeholder="usuario@empresa.com">
                 </div>
@@ -64,7 +69,7 @@
 
                 <button type="submit"
                         class="w-full rounded-xl bg-green-800 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-green-900/20 transition hover:bg-green-900 focus:outline-none focus:ring-2 focus:ring-green-600 focus:ring-offset-2">
-                    Ingresar
+                    <span x-text="offline ? 'Ingresar (offline)' : 'Ingresar'"></span>
                 </button>
             </form>
         </div>
@@ -75,6 +80,78 @@
     </main>
 
     <script>
+        // Inicializar datos de usuario si existen en localStorage
+        document.addEventListener('DOMContentLoaded', function () {
+            const savedUser = localStorage.getItem('nfc_user');
+            const savedToken = localStorage.getItem('nfc_api_token');
+
+            if (savedUser && savedToken) {
+                // Credenciales guardadas, intentar reconectar
+                checkConnection();
+            }
+        });
+
+        async function checkConnection() {
+            try {
+                const response = await fetch('/api/me', {
+                    headers: {
+                        'Authorization': 'Bearer ' + localStorage.getItem('nfc_api_token'),
+                        'Accept': 'application/json'
+                    }
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    // Actualizar datos en localStorage
+                    localStorage.setItem('nfc_user', JSON.stringify({
+                        id: data.id,
+                        name: data.name,
+                        role: data.role
+                    }));
+                    // Ya está autenticado, redirigir
+                    window.location.href = '/';
+                }
+            } catch (error) {
+                // Sin conexión, mostrar advertencia pero permitir el inicio de sesión
+            }
+        }
+
+        // Objeto para manejar el estado de login offline
+        function authApp() {
+            return {
+                offline: false,
+                savedCredentials: null,
+                formData: {
+                    email: '',
+                    password: ''
+                },
+                initOfflineLogin() {
+                    // Verificar si hay credenciales guardadas
+                    try {
+                        const saved = JSON.parse(localStorage.getItem('offline_auth_credentials') || 'null');
+                        if (saved) {
+                            this.offline = true;
+                            this.savedCredentials = saved;
+                            this.formData.email = saved.email || '';
+                        }
+                    } catch (e) {
+                        // Error al leer localStorage
+                    }
+                },
+                async login(event) {
+                    const form = event.target;
+                    
+                    // Si estamos offline, guardar credenciales para luego
+                    if (this.offline) {
+                        localStorage.setItem('offline_auth_credentials', JSON.stringify(this.formData));
+                    }
+                    
+                    // Formulario normal, el servidor se encarga de validar
+                    return true;
+                }
+            }
+        }
+
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {
                 navigator.serviceWorker.register('/service-worker.js?v=8', { updateViaCache: 'none' }).catch(function () {});

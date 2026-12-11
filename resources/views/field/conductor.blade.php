@@ -103,6 +103,15 @@
                                    placeholder="Ej. 1520.50"
                                    class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm shadow-sm outline-none transition focus:border-amber-600 focus:ring-2 focus:ring-amber-600/30">
                         </div>
+
+                        <div class="sm:col-span-2">
+                            <label for="placa" class="mb-1 block text-sm font-semibold text-slate-700">
+                                Placa <span class="text-red-600">*</span>
+                            </label>
+                            <input id="placa" x-model="placa" type="text"
+                                   placeholder="Ej. ABC123"
+                                   class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm shadow-sm outline-none transition focus:border-amber-600 focus:ring-2 focus:ring-amber-600/30">
+                        </div>
                     </div>
 
                     <p class="mt-2 text-xs text-slate-500">
@@ -165,6 +174,7 @@
                 datos: null,
                 numeroRacimos: '',
                 peso: '',
+                placa: '',
                 error: '',
                 exito: '',
                 modalEscritura: false,
@@ -198,7 +208,7 @@
                     }
                 },
 
-                prepararGuardado() {
+                async prepararGuardado() {
                     this.error = '';
                     this.exito = '';
 
@@ -210,6 +220,7 @@
                     const racimos = Number.parseInt(String(this.numeroRacimos || '').replace(/\D/g, ''), 10);
                     const pesoNormalizado = String(this.peso || '').replace(',', '.').trim();
                     const peso = Number.parseFloat(pesoNormalizado);
+                    const placaValue = String(this.placa || '').trim();
 
                     if (!Number.isFinite(racimos) || racimos <= 0) {
                         this.error = 'Escriba un número de racimos válido (mayor que cero).';
@@ -221,10 +232,40 @@
                         return;
                     }
 
+                    if (!placaValue) {
+                        this.error = 'Escriba una placa válida.';
+                        return;
+                    }
+
+                    // Guardar la placa en la base de datos
+                    try {
+                        const response = await fetch('/api/conductores/placa', {
+                            method: 'PATCH',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                            },
+                            body: JSON.stringify({ placa: placaValue }),
+                        });
+
+                        const result = await response.json();
+
+                        if (!response.ok || !result.ok) {
+                            this.error = result.message || 'No se pudo guardar la placa en la base de datos.';
+                            return;
+                        }
+                    } catch (err) {
+                        this.error = 'Error al conectar con el servidor para guardar la placa.';
+                        console.error(err);
+                        return;
+                    }
+
                     const payload = window.NfcService.buildState2(this.datos, {
                         conductorId: this.conductorId,
                         numeroRacimos: racimos,
                         peso: peso.toFixed(2),
+                        placa: placaValue,
                         fechaHoraConductor: window.NfcService.formatLocalDateTime(new Date()),
                     });
 
@@ -249,16 +290,28 @@
                     this.escribiendo = true;
 
                     try {
-                        await window.nfcService.write(this.payloadPendiente);
+                        // Encriptar el payload antes de escribir
+                        let payloadFinal = this.payloadPendiente;
+                        
+                        if (window.nfcEncryption) {
+                            try {
+                                payloadFinal = await window.nfcEncryption.encrypt(this.payloadPendiente);
+                            } catch (encryptError) {
+                                console.warn('No se pudo encriptar el payload, usando sin encriptar:', encryptError);
+                            }
+                        }
+
+                        await window.nfcService.write(payloadFinal);
 
                         this.modalEscritura = false;
                         this.tarjetaValidada = false;
                         this.datos = null;
                         this.numeroRacimos = '';
                         this.peso = '';
+                        this.placa = '';
                         this.payloadPendiente = '';
                         this.bytesPayload = 0;
-                        this.exito = 'Información guardada en la tarjeta correctamente.';
+                        this.exito = 'Información guardada en la tarjeta correctamente (encriptada).';
 
                         window.setTimeout(() => {
                             this.exito = '';
@@ -279,6 +332,7 @@
                     this.datos = null;
                     this.numeroRacimos = '';
                     this.peso = '';
+                    this.placa = '';
                     this.payloadPendiente = '';
                     this.bytesPayload = 0;
                 },

@@ -76,6 +76,7 @@
 
         /**
          * Lee una tarjeta y devuelve el texto NDEF normalizado.
+         * Si los datos están encriptados, los desencripta automáticamente.
          */
         async read() {
             if (this.hasUsbAdapter()) {
@@ -107,9 +108,20 @@
                     }
                 };
 
-                const onReading = (event) => {
+                const onReading = async (event) => {
                     try {
-                        const payload = this._extractText(event.message);
+                        let payload = this._extractText(event.message);
+                        
+                        // Desencriptar si está encriptado
+                        if (window.nfcEncryption && window.nfcEncryption.isEncrypted(payload)) {
+                            try {
+                                payload = await window.nfcEncryption.decrypt(payload);
+                            } catch (decryptError) {
+                                console.warn('No se pudo desencriptar el payload:', decryptError);
+                                // Continuar con el payload encriptado como fallback
+                            }
+                        }
+                        
                         cleanup();
                         resolve(payload);
                     } catch (error) {

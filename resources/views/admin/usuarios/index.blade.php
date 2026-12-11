@@ -24,6 +24,7 @@
                         <th class="px-4 py-3">Nombre</th>
                         <th class="px-4 py-3">Correo</th>
                         <th class="px-4 py-3">Rol</th>
+                        <th class="px-4 py-3">Placa</th>
                         <th class="px-4 py-3">Creado</th>
                         <th class="px-4 py-3 text-right">Acciones</th>
                     </tr>
@@ -43,6 +44,13 @@
                                     ])">
                                     {{ $usuario->role }}
                                 </span>
+                            </td>
+                            <td class="whitespace-nowrap px-4 py-3 text-slate-600">
+                                @if($usuario->role === 'conductor')
+                                    {{ $usuario->placa ?? '—' }}
+                                @else
+                                    <span class="text-slate-400">—</span>
+                                @endif
                             </td>
                             <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-500">
                                 {{ $usuario->created_at?->format('d/m/Y') ?? '—' }}
@@ -68,7 +76,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-4 py-14 text-center">
+                            <td colspan="6" class="px-4 py-14 text-center">
                                 <p class="text-4xl">👥</p>
                                 <p class="mt-3 font-bold text-slate-700">No hay usuarios registrados.</p>
                             </td>
