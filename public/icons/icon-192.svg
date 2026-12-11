@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 512 512" role="img" aria-label="Cosecha CB">
+    <rect width="512" height="512" rx="104" fill="#14532d"/>
+    <path d="M118 300c0-92 68-164 176-176 6 104-42 184-128 198-17 3-31 3-48-6z" fill="#86efac"/>
+    <path d="M150 404c38-84 92-138 176-174" fill="none" stroke="#f0fdf4" stroke-width="26" stroke-linecap="round"/>
+    <path d="M312 226c34 6 60 24 78 52" fill="none" stroke="#f0fdf4" stroke-width="26" stroke-linecap="round"/>
+    <path d="M372 140c3 22-6 42-26 56" fill="none" stroke="#f0fdf4" stroke-width="18" stroke-linecap="round"/>
+    <path d="M394 168c3 22-6 42-26 56" fill="none" stroke="#f0fdf4" stroke-width="18" stroke-linecap="round"/>
+    <path d="M360 196c3 22-6 42-26 56" fill="none" stroke="#f0fdf4" stroke-width="18" stroke-linecap="round"/>
+</svg>

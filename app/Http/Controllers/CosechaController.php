@@ -1,0 +1,223 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\RegistroCosecha;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+class CosechaController extends Controller
+{
+    /**
+     * Panel consolidado de registros (admin y consulta de báscula).
+     */
+    public function index(Request $request): View
+    {
+        $porPagina = (int) $request->input('por_pagina', 30);
+
+        if (! in_array($porPagina, [15, 30, 50, 100], true)) {
+            $porPagina = 30;
+        }
+
+        $registros = $this->filteredQuery($request)
+            ->with(['supervisor:id,name', 'conductor:id,name'])
+            ->orderByRaw('COALESCE(fecha_hora_conductor, fecha_hora_supervisor) DESC')
+            ->orderByDesc('id')
+            ->paginate($porPagina)
+            ->withQueryString();
+
+        $totales = $this->filteredQuery($request)
+            ->selectRaw('COUNT(*) as total_registros')
+            ->selectRaw('COALESCE(SUM(peso), 0) as peso_total')
+            ->selectRaw('COALESCE(SUM(numero_racimos), 0) as racimos_total')
+            ->selectRaw('COALESCE(SUM(CASE WHEN fecha_hora_conductor IS NULL THEN 1 ELSE 0 END), 0) as pendientes_total')
+            ->selectRaw('COALESCE(SUM(CASE WHEN fecha_hora_conductor IS NOT NULL THEN 1 ELSE 0 END), 0) as completados_total')
+            ->first();
+
+        // Resumen de todos los registros filtrados, aunque estén en otra página.
+        // Un supervisor puede generar muchas asignaciones por día.
+        $resumenSupervisores = $this->filteredQuery($request)
+            ->select('supervisor_id')
+            ->selectRaw('COUNT(*) as total_registros')
+            ->selectRaw('COALESCE(SUM(CASE WHEN fecha_hora_conductor IS NULL THEN 1 ELSE 0 END), 0) as pendientes_total')
+            ->selectRaw('COALESCE(SUM(CASE WHEN fecha_hora_conductor IS NOT NULL THEN 1 ELSE 0 END), 0) as completados_total')
+            ->selectRaw('COALESCE(SUM(numero_racimos), 0) as racimos_total')
+            ->selectRaw('COALESCE(SUM(peso), 0) as peso_total')
+            ->groupBy('supervisor_id')
+            ->orderByDesc('total_registros')
+            ->get();
+
+        $nombresSupervisores = User::query()
+            ->whereIn('id', $resumenSupervisores->pluck('supervisor_id'))
+            ->pluck('name', 'id');
+
+        $supervisores = User::query()
+            ->where('role', User::ROLE_SUPERVISOR)
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        $conductores = User::query()
+            ->where('role', User::ROLE_CONDUCTOR)
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        return view('admin.index', compact(
+            'registros',
+            'totales',
+            'supervisores',
+            'conductores',
+            'resumenSupervisores',
+            'nombresSupervisores',
+            'porPagina'
+        ));
+    }
+
+    /**
+     * Registro de Etapa 1 enviado por el supervisor.
+     *
+     * La tarjeta NFC sigue siendo la fuente principal de los datos. Este
+     * endpoint permite que el panel administrativo muestre la información
+     * capturada por el supervisor como registro pendiente, antes de que
+     * báscula complete la Etapa 3.
+     */
+    public function registrarSupervisorApi(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'batch_uuid' => ['required', 'uuid'],
+            'supervisor_id' => [
+                'required',
+                'integer',
+                Rule::exists('users', 'id')->where(fn ($query) => $query->where('role', User::ROLE_SUPERVISOR)),
+            ],
+            'numero_cuadrilla' => ['required', 'string', 'max:50'],
+            'numero_lote' => ['required', 'string', 'max:50'],
+            'fecha_hora_supervisor' => ['required', 'date'],
+            'cedulas_cortadores' => ['required', 'array', 'min:1'],
+            'cedulas_cortadores.*' => ['required', 'string', 'max:30'],
+        ]);
+
+        if ((int) $data['supervisor_id'] !== (int) $request->user()->id) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Solo puede registrar datos de su propio usuario supervisor.',
+            ], 403);
+        }
+
+        $registro = RegistroCosecha::query()->firstOrCreate(
+            ['batch_uuid' => $data['batch_uuid']],
+            $data
+        );
+
+        return response()->json([
+            'ok' => true,
+            'duplicado' => ! $registro->wasRecentlyCreated,
+            'registro' => $registro,
+        ], $registro->wasRecentlyCreated ? 201 : 200);
+    }
+
+    /**
+     * Registro idempotente enviado desde la Etapa 3 (báscula).
+     * batch_uuid se usa como clave única: reintentos no duplican filas.
+     */
+    public function registrarApi(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'batch_uuid' => ['required', 'uuid'],
+            'supervisor_id' => [
+                'required',
+                'integer',
+                Rule::exists('users', 'id')->where(fn ($query) => $query->where('role', User::ROLE_SUPERVISOR)),
+            ],
+            'numero_cuadrilla' => ['required', 'string', 'max:50'],
+            'numero_lote' => ['required', 'string', 'max:50'],
+            'fecha_hora_supervisor' => ['required', 'date'],
+            'cedulas_cortadores' => ['required', 'array', 'min:1'],
+            'cedulas_cortadores.*' => ['required', 'string', 'max:30'],
+            'conductor_id' => [
+                'required',
+                'integer',
+                Rule::exists('users', 'id')->where(fn ($query) => $query->where('role', User::ROLE_CONDUCTOR)),
+            ],
+            'numero_racimos' => ['required', 'integer', 'min:0'],
+            'peso' => ['required', 'numeric', 'min:0'],
+            'fecha_hora_conductor' => ['required', 'date'],
+        ]);
+
+        $registro = RegistroCosecha::query()->firstOrNew([
+            'batch_uuid' => $data['batch_uuid'],
+        ]);
+
+        // Si el registro ya está completo se considera duplicado y no se
+        // modifican sus datos. Si existe como pendiente (Etapa 1 ya enviada
+        // desde el supervisor), solo se completan los datos del conductor.
+        $duplicado = $registro->exists && $registro->fecha_hora_conductor !== null;
+
+        if (! $duplicado) {
+            if ($registro->exists) {
+                $registro->fill([
+                    'conductor_id' => $data['conductor_id'],
+                    'numero_racimos' => $data['numero_racimos'],
+                    'peso' => $data['peso'],
+                    'fecha_hora_conductor' => $data['fecha_hora_conductor'],
+                ]);
+            } else {
+                $registro->fill($data);
+            }
+
+            $registro->save();
+        }
+
+        return response()->json([
+            'ok' => true,
+            'duplicado' => $duplicado,
+            'registro' => $registro->load([
+                'supervisor:id,name',
+                'conductor:id,name',
+            ]),
+        ], $registro->wasRecentlyCreated ? 201 : 200);
+    }
+
+    /**
+     * Aplica los filtros del panel administrativo.
+     */
+    private function filteredQuery(Request $request): Builder
+    {
+        return RegistroCosecha::query()
+            ->when(
+                $request->filled('fecha_desde'),
+                fn (Builder $query) => $query->whereDate('fecha_hora_supervisor', '>=', $request->input('fecha_desde'))
+            )
+            ->when(
+                $request->filled('fecha_hasta'),
+                fn (Builder $query) => $query->whereDate('fecha_hora_supervisor', '<=', $request->input('fecha_hasta'))
+            )
+            ->when(
+                $request->filled('numero_lote'),
+                fn (Builder $query) => $query->where('numero_lote', 'like', '%'.$request->input('numero_lote').'%')
+            )
+            ->when(
+                $request->filled('numero_cuadrilla'),
+                fn (Builder $query) => $query->where('numero_cuadrilla', 'like', '%'.$request->input('numero_cuadrilla').'%')
+            )
+            ->when(
+                $request->filled('supervisor_id'),
+                fn (Builder $query) => $query->where('supervisor_id', $request->integer('supervisor_id'))
+            )
+            ->when(
+                $request->filled('conductor_id'),
+                fn (Builder $query) => $query->where('conductor_id', $request->integer('conductor_id'))
+            )
+            ->when(
+                $request->input('estado') === 'pendiente',
+                fn (Builder $query) => $query->whereNull('fecha_hora_conductor')
+            )
+            ->when(
+                $request->input('estado') === 'completado',
+                fn (Builder $query) => $query->whereNotNull('fecha_hora_conductor')
+            );
+    }
+}

@@ -1,0 +1,131 @@
+# ============================================================================
+# .gitignore · asignaciones_cb
+# PWA Laravel 12 para control de cosecha con NFC.
+#
+# Regla: solo se sube el código y los assets necesarios para ejecutar el
+# proyecto. Nunca credenciales, llaves, respaldos, dumps de base de datos,
+# logs ni archivos generados por el entorno local.
+#
+# NOTA: /public/js/vendor (alpine.min.js y tailwindcss.js) SÍ se sube porque
+# la PWA los carga directamente, sin compilar assets con Vite.
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# Secretos y configuración local
+# ----------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+.env.backup
+.env.production
+.env.local
+.env.*.local
+/auth.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.csr
+*.der
+.npmrc
+.yarnrc
+.yarnrc.yml
+
+# ----------------------------------------------------------------------------
+# Dependencias instaladas
+# ----------------------------------------------------------------------------
+/vendor
+/node_modules
+
+# ----------------------------------------------------------------------------
+# Compilados y temporales de Laravel / Vite
+# ----------------------------------------------------------------------------
+/bootstrap/cache/*.php
+!/bootstrap/cache/.gitignore
+/public/build
+/public/hot
+/public/storage
+/public/uploads
+/storage/*.key
+/storage/pail
+/storage/debugbar
+/storage/logs/*
+!/storage/logs/.gitignore
+/storage/framework/cache/data/*
+!/storage/framework/cache/data/.gitignore
+/storage/framework/sessions/*
+!/storage/framework/sessions/.gitignore
+/storage/framework/views/*
+!/storage/framework/views/.gitignore
+/storage/framework/testing/*
+!/storage/framework/testing/.gitignore
+*.log
+php_errors.log
+error_log
+
+# ----------------------------------------------------------------------------
+# Base de datos local, dumps y respaldos (datos reales fuera del repositorio)
+# ----------------------------------------------------------------------------
+/database/*.sqlite
+/database/*.sqlite3
+/database/*.db
+/database/*.sql
+/database/*.sql.gz
+/database/dumps
+*.sql
+*.sql.gz
+*.sqlite
+*.sqlite3
+*.dump
+*.bak
+*.backup
+*.old
+*.orig
+*.tmp
+*.temp
+*.zip
+*.rar
+*.7z
+*.tar
+*.tar.gz
+*.tgz
+
+# ----------------------------------------------------------------------------
+# Pruebas y cobertura
+# ----------------------------------------------------------------------------
+.phpunit.result.cache
+/.phpunit.cache
+/coverage
+/.pint.cache
+.php-cs-fixer.cache
+.php_cs.cache
+
+# ----------------------------------------------------------------------------
+# Editores y sistemas operativos
+# ----------------------------------------------------------------------------
+.idea
+.vscode
+.fleet
+.nova
+.zed
+.phpactor.json
+.history
+*.swp
+*.swo
+*.code-workspace
+.DS_Store
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN
+
+# ----------------------------------------------------------------------------
+# Otros archivos locales que no son parte del proyecto
+# ----------------------------------------------------------------------------
+Homestead.json
+Homestead.yaml
+composer.phar
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*

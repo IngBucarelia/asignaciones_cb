@@ -1,0 +1,58 @@
+<?php
+
+use App\Http\Controllers\Admin\UsuarioController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CosechaController;
+use App\Http\Controllers\FieldController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', function () {
+    if (! auth()->check()) {
+        return redirect()->route('login');
+    }
+
+    return redirect()->route(auth()->user()->homeRouteName());
+})->name('home');
+
+Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
+Route::post('/logout', [AuthController::class, 'logout'])
+    ->middleware('auth')
+    ->name('logout');
+
+/*
+|--------------------------------------------------------------------------
+| Vistas móviles de campo (offline)
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth'])->group(function () {
+    Route::get('/supervisor', [FieldController::class, 'supervisor'])
+        ->middleware('role:supervisor')
+        ->name('supervisor.index');
+
+    Route::get('/conductor', [FieldController::class, 'conductor'])
+        ->middleware('role:conductor')
+        ->name('conductor.index');
+
+    Route::get('/bascula', [FieldController::class, 'bascula'])
+        ->middleware('role:bascula')
+        ->name('bascula.index');
+});
+
+/*
+|--------------------------------------------------------------------------
+| Panel administrativo
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth', 'role:admin,bascula'])->group(function () {
+    Route::get('/admin', [CosechaController::class, 'index'])->name('admin.index');
+});
+
+Route::middleware(['auth', 'role:admin'])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function () {
+        Route::resource('usuarios', UsuarioController::class)
+            ->except(['show'])
+            ->parameters(['usuarios' => 'usuario']);
+    });
