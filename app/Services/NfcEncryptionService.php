@@ -20,7 +20,7 @@ class NfcEncryptionService
      * Obtiene o genera la clave maestra.
      * La clave se almacena en caché y se persiste en config.
      */
-    private static function getMasterKey(): string
+    public static function getMasterKey(): string
     {
         // Intentar obtener del caché primero
         $cached = Cache::get(self::KEY_CACHE);

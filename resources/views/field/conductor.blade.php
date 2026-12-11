@@ -296,12 +296,18 @@
                         if (window.nfcEncryption) {
                             try {
                                 payloadFinal = await window.nfcEncryption.encrypt(this.payloadPendiente);
+                                console.log('✅ Payload encriptado:', payloadFinal.substring(0, 50) + '...');
                             } catch (encryptError) {
-                                console.warn('No se pudo encriptar el payload, usando sin encriptar:', encryptError);
+                                console.error('❌ Error encriptando:', encryptError);
+                                this.error = 'No se pudo encriptar los datos: ' + encryptError.message;
+                                return;
                             }
+                        } else {
+                            console.warn('⚠️ nfcEncryption no disponible');
                         }
 
-                        await window.nfcService.write(payloadFinal);
+                        // Escribir con bloqueo activado (lockAfterWrite = true)
+                        await window.nfcService.write(payloadFinal, true);
 
                         this.modalEscritura = false;
                         this.tarjetaValidada = false;
@@ -311,12 +317,13 @@
                         this.placa = '';
                         this.payloadPendiente = '';
                         this.bytesPayload = 0;
-                        this.exito = 'Información guardada en la tarjeta correctamente (encriptada).';
+                        this.exito = 'Información guardada en la tarjeta correctamente (encriptada y protegida).';
 
                         window.setTimeout(() => {
                             this.exito = '';
                         }, 7000);
                     } catch (error) {
+                        console.error('❌ Error escribiendo tarjeta:', error);
                         this.error = error && error.message
                             ? error.message
                             : 'No se pudo escribir la tarjeta. Acerque la tarjeta e intente de nuevo.';

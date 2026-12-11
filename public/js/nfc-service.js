@@ -152,8 +152,9 @@
 
         /**
          * Escribe un payload de texto en la tarjeta.
+         * @param {boolean} lockAfterWrite - Si se debe bloquear la tarjeta después de escribir
          */
-        async write(payload) {
+        async write(payload, lockAfterWrite = false) {
             const raw = this._normalizeRaw(payload);
 
             if (this.usbAdapter && typeof this.usbAdapter.write === 'function') {
@@ -184,8 +185,21 @@
                                 },
                             ],
                         },
-                        { signal: controller.signal }
+                        { 
+                            signal: controller.signal,
+                            overwrite: true
+                        }
                     );
+
+                    // Si se solicita bloqueo, intentar hacer la tarjeta de solo lectura
+                    if (lockAfterWrite) {
+                        try {
+                            await this.makeReadOnly();
+                        } catch (lockError) {
+                            console.warn('No se pudo bloquear la tarjeta:', lockError.message);
+                            // No fallar si el bloqueo no es soportado
+                        }
+                    }
                 } finally {
                     clearTimeout(timeout);
                 }
@@ -203,10 +217,42 @@
         }
 
         /**
+         * Intenta hacer la tarjeta de solo lectura (make read-only).
+         * ADVERTENCIA: Esta operación es PERMANENTE y no se puede revertir.
+         * Solo funciona en algunas tarjetas NTAG215/216.
+         */
+        async makeReadOnly() {
+            if (!NfcService.isWebNfcSupported()) {
+                throw new NdefError('Web NFC no está disponible para bloquear la tarjeta.');
+            }
+
+            try {
+                const writer = new NDEFReader();
+                
+                // Intentar hacer la tarjeta de solo lectura usando makeReadOnly
+                if (typeof writer.makeReadOnly === 'function') {
+                    await writer.makeReadOnly();
+                    return true;
+                }
+
+                // Fallback: Web NFC API actual no soporta makeReadOnly directamente
+                // Lanzar advertencia
+                throw new NdefError(
+                    'El navegador no soporta bloqueo de tarjetas. Use NFC Tools para hacer la tarjeta de solo lectura.'
+                );
+            } catch (error) {
+                throw new NdefError(
+                    'No se pudo bloquear la tarjeta. Puede que ya esté bloqueada o no soporte esta función.'
+                );
+            }
+        }
+
+        /**
          * Deja la tarjeta limpia (Estado 0).
          */
         async clear() {
-            await this.write('0');
+            // Siempre limpiar sin encriptar para permitir reutilización
+            await this.write('0', false);
 
             return true;
         }

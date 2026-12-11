@@ -17,6 +17,7 @@ const PRECACHE_PATHS = [
     './manifest.json',
     './offline.html',
     './js/nfc-service.js?v=8',
+    './js/nfc-encryption.js?v=8',
     './js/offline-sync.js?v=8',
     './js/vendor/alpine.min.js?v=8',
     './js/vendor/tailwindcss.js?v=8',

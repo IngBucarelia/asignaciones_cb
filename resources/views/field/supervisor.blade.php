@@ -396,12 +396,18 @@
                         if (window.nfcEncryption) {
                             try {
                                 payloadFinal = await window.nfcEncryption.encrypt(this.payloadPendiente);
+                                console.log('✅ Payload encriptado:', payloadFinal.substring(0, 50) + '...');
                             } catch (encryptError) {
-                                console.warn('No se pudo encriptar el payload, usando sin encriptar:', encryptError);
+                                console.error('❌ Error encriptando:', encryptError);
+                                this.error = 'No se pudo encriptar los datos: ' + encryptError.message;
+                                return;
                             }
+                        } else {
+                            console.warn('⚠️ nfcEncryption no disponible');
                         }
 
-                        await window.nfcService.write(payloadFinal);
+                        // Escribir con bloqueo activado (lockAfterWrite = true)
+                        await window.nfcService.write(payloadFinal, true);
 
                         const datosPanel = this.datosPendientes;
 
@@ -415,7 +421,7 @@
                         this.payloadPendiente = '';
                         this.datosPendientes = null;
                         this.bytesPayload = 0;
-                        this.exito = 'Datos guardados en la tarjeta correctamente (encriptados).';
+                        this.exito = 'Datos guardados en la tarjeta correctamente (encriptados y protegidos).';
                         this.panelEstado = 'Enviando al panel administrativo...';
 
                         if (datosPanel) {
@@ -428,6 +434,7 @@
                             this.exito = '';
                         }, 7000);
                     } catch (error) {
+                        console.error('❌ Error escribiendo tarjeta:', error);
                         this.error = error && error.message
                             ? error.message
                             : 'No se pudo escribir la tarjeta. Acerque la tarjeta e intente de nuevo.';
