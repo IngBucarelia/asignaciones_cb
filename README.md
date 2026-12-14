@@ -1,4 +1,4 @@
-# Asignaciones CB - Control de Cosecha
+# Asignaciones
 
 Una aplicación web de 3 etapas para el control de cosecha agrícola, con funcionamiento **offline-first** y capacitación PWA para dispositivos móviles.
 

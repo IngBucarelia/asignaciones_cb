@@ -6,19 +6,18 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#14532d">
     <meta name="app-url" content="{{ url('/') }}">
-    <title>Ingresar · Cosecha CB</title>
+    <title>Ingresar · Asignaciones</title>
     <link rel="manifest" href="/manifest.json">
     <link rel="icon" href="/icons/icon-192.png" type="image/png">
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
-    <script src="/js/vendor/tailwindcss.js?v=12"></script>
+    <script src="/js/vendor/tailwindcss.js?v=13"></script>
     <style>[x-cloak] { display: none !important; }</style>
 </head>
 <body class="flex min-h-full items-center justify-center bg-gradient-to-br from-green-50 via-slate-50 to-emerald-100 px-4 py-10">
     <main class="w-full max-w-md">
         <div class="mb-6 text-center">
             <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-green-900 text-3xl shadow-lg shadow-green-900/30">🌴</div>
-            <p class="text-[11px] font-bold uppercase tracking-[0.3em] text-green-700">Asignaciones CB</p>
-            <h1 class="mt-1 text-2xl font-black tracking-tight text-slate-900">Control de Cosecha</h1>
+            <h1 class="text-2xl font-black tracking-tight text-slate-900">Asignaciones</h1>
             <p class="mt-2 text-sm text-slate-600">PWA para campo · tarjetas NFC · funcionamiento offline</p>
         </div>
 

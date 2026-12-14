@@ -6,12 +6,12 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#14532d">
     <meta name="app-url" content="{{ url('/') }}">
-    <title>@yield('title', 'Panel · Cosecha CB')</title>
+    <title>@yield('title', 'Asignaciones')</title>
     <link rel="manifest" href="/manifest.json">
     <link rel="icon" href="/icons/icon-192.png" type="image/png">
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
-    <script src="/js/vendor/tailwindcss.js?v=12"></script>
-    <script defer src="/js/vendor/alpine.min.js?v=12"></script>
+    <script src="/js/vendor/tailwindcss.js?v=13"></script>
+    <script defer src="/js/vendor/alpine.min.js?v=13"></script>
     <style>[x-cloak] { display: none !important; }</style>
 </head>
 <body class="min-h-full bg-slate-100 text-slate-900 antialiased">
@@ -20,8 +20,7 @@
             <a href="{{ route(auth()->user()->homeRouteName()) }}" class="flex items-center gap-3">
                 <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/10 text-xl ring-1 ring-white/20">🌴</span>
                 <div>
-                    <p class="text-[10px] font-semibold uppercase tracking-[0.24em] text-green-300">Asignaciones CB</p>
-                    <p class="text-sm font-bold leading-tight">Control de Cosecha</p>
+                    <p class="text-sm font-bold leading-tight">Asignaciones</p>
                 </div>
             </a>
 

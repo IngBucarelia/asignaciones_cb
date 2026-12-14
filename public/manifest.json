@@ -1,6 +1,6 @@
 {
-    "name": "Asignaciones CB - Control de Cosecha",
-    "short_name": "Cosecha CB",
+    "name": "Asignaciones",
+    "short_name": "Asignaciones",
     "description": "Control de cosecha en campo en 3 etapas con tarjetas NFC y funcionamiento offline.",
     "lang": "es",
     "dir": "ltr",

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Registros de cosecha · Cosecha CB')
+@section('title', 'Registros de cosecha · Asignaciones')
 
 @section('content')
     <div class="mb-6 flex flex-wrap items-end justify-between gap-3">

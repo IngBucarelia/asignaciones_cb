@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Nuevo usuario · Cosecha CB')
+@section('title', 'Nuevo usuario · Asignaciones')
 
 @section('content')
     <div class="mb-6">

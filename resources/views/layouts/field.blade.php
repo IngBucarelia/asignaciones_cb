@@ -9,8 +9,8 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Cosecha CB">
-    <title>@yield('title', 'Cosecha CB')</title>
+    <meta name="apple-mobile-web-app-title" content="Asignaciones">
+    <title>@yield('title', 'Asignaciones')</title>
     <link rel="manifest" href="/manifest.json">
     <link rel="icon" href="/icons/icon-192.png" type="image/png">
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
@@ -41,7 +41,7 @@
             __campoRegistrar('Promesa rechazada: ' + (razon && razon.message ? razon.message : razon));
         });
     </script>
-    <script src="/js/vendor/tailwindcss.js?v=12"></script>
+    <script src="/js/vendor/tailwindcss.js?v=13"></script>
     <style>[x-cloak] { display: none !important; }</style>
 </head>
 <body class="min-h-full bg-slate-100 text-slate-900 antialiased">
@@ -51,7 +51,7 @@
                 <div class="flex min-w-0 items-center gap-3">
                     <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-xl ring-1 ring-white/20">🌴</span>
                     <div class="min-w-0">
-                        <p class="text-[10px] font-semibold uppercase tracking-[0.24em] text-green-200">Cosecha CB</p>
+                        <p class="text-[10px] font-semibold uppercase tracking-[0.24em] text-green-200">Asignaciones</p>
                         <h1 class="truncate text-base font-bold leading-tight">@yield('title', 'Campo')</h1>
                     </div>
                 </div>
@@ -282,9 +282,9 @@
             });
         }
     </script>
-    <script src="/js/nfc-service.js?v=12"></script>
-    <script src="/js/nfc-encryption.js?v=12"></script>
-    <script src="/js/offline-sync.js?v=12"></script>
+    <script src="/js/nfc-service.js?v=13"></script>
+    <script src="/js/nfc-encryption.js?v=13"></script>
+    <script src="/js/offline-sync.js?v=13"></script>
     @stack('scripts')
     {{-- Alpine se inserta al final y después de los scripts de la vista para
          garantizar que las funciones x-data ya existan y que no dependa de una
