@@ -10,8 +10,7 @@
     <link rel="manifest" href="/manifest.json">
     <link rel="icon" href="/icons/icon-192.png" type="image/png">
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
-    <script src="/js/vendor/tailwindcss.js?v=8"></script>
-    <script defer src="/js/vendor/alpine.min.js?v=8"></script>
+    <script src="/js/vendor/tailwindcss.js?v=9"></script>
     <style>[x-cloak] { display: none !important; }</style>
 </head>
 <body class="flex min-h-full items-center justify-center bg-gradient-to-br from-green-50 via-slate-50 to-emerald-100 px-4 py-10">
@@ -34,7 +33,7 @@
                 </div>
             @endif
 
-            <form method="POST" action="{{ route('login.attempt') }}" x-data="{ offline: false, savedCredentials: null }" x-init="initOfflineLogin()" class="space-y-4">
+            <form method="POST" action="{{ route('login.attempt') }}" x-data="authApp()" x-init="initOfflineLogin()" class="space-y-4">
                 @csrf
                 
                 <div x-show="offline" x-cloak class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
@@ -72,6 +71,14 @@
                     <span x-text="offline ? 'Ingresar (offline)' : 'Ingresar'"></span>
                 </button>
             </form>
+
+            <div class="mt-5 border-t border-slate-100 pt-5" x-data="pwaInstallApp()">
+                <button type="button" @click="descargar()" :disabled="busy"
+                        class="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-green-800 bg-white px-4 py-3 text-sm font-bold text-green-800 shadow-sm transition hover:bg-green-50 focus:outline-none focus:ring-2 focus:ring-green-600/40 disabled:cursor-not-allowed disabled:opacity-60">
+                    <span x-text="busy ? 'Descargando...' : textoBoton"></span>
+                </button>
+                <p x-cloak x-show="mensaje" class="mt-3 text-center text-xs font-medium text-slate-600" x-text="mensaje"></p>
+            </div>
         </div>
 
         <p class="mt-6 text-center text-xs text-slate-500">
@@ -108,8 +115,6 @@
                         name: data.name,
                         role: data.role
                     }));
-                    // Ya está autenticado, redirigir
-                    window.location.href = '/';
                 }
             } catch (error) {
                 // Sin conexión, mostrar advertencia pero permitir el inicio de sesión
@@ -152,11 +157,176 @@
             }
         }
 
+        // El navegador solo permite instalar la PWA si capturamos este evento.
+        window.addEventListener('beforeinstallprompt', function (event) {
+            event.preventDefault();
+            window.__deferredInstallPrompt = event;
+            window.dispatchEvent(new Event('pwa-instalable'));
+        });
+
+        // Comprueba conexión real: /api no se sirve desde caché (network-only),
+        // así que si responde (aunque sea 401) hay internet.
+        async function verificarInternet() {
+            if (navigator.onLine === false) {
+                return false;
+            }
+
+            try {
+                await fetch('/api/me?ts=' + Date.now(), {
+                    cache: 'no-store',
+                    headers: { 'Accept': 'application/json' }
+                });
+                return true;
+            } catch (error) {
+                return false;
+            }
+        }
+
+        // Fuerza la descarga de la versión más reciente del service worker.
+        async function actualizarServiceWorker() {
+            if (!('serviceWorker' in navigator)) {
+                return false;
+            }
+
+            let registration = await navigator.serviceWorker.getRegistration();
+
+            if (!registration) {
+                registration = await navigator.serviceWorker.register('/service-worker.js?v=9', { updateViaCache: 'none' });
+            }
+
+            let habiaNueva = false;
+
+            try {
+                await registration.update();
+                habiaNueva = !!(registration.installing || registration.waiting);
+
+                if (registration.waiting) {
+                    registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+                    await new Promise(function (resolve) {
+                        const timer = setTimeout(resolve, 2000);
+                        navigator.serviceWorker.addEventListener('controllerchange', function () {
+                            clearTimeout(timer);
+                            resolve();
+                        }, { once: true });
+                    });
+                }
+            } catch (error) {
+                // Sin conexión o sin soporte: no bloquear.
+            }
+
+            return habiaNueva;
+        }
+
+        // Botón "Descargar app" del login.
+        function pwaInstallApp() {
+            return {
+                busy: false,
+                instalable: false,
+                yaInstalada: window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true,
+                mensaje: '',
+
+                get textoBoton() {
+                    return this.yaInstalada ? '🔄 Descargar / actualizar app' : '📲 Descargar app';
+                },
+
+                init() {
+                    if (window.__deferredInstallPrompt) {
+                        this.instalable = true;
+                    }
+
+                    window.addEventListener('pwa-instalable', () => {
+                        this.instalable = true;
+                    });
+
+                    window.addEventListener('appinstalled', () => {
+                        this.yaInstalada = true;
+                        this.instalable = false;
+                        this.mensaje = 'App instalada correctamente. Ábrela desde tu pantalla de inicio.';
+                    });
+                },
+
+                async descargar() {
+                    if (this.busy) {
+                        return;
+                    }
+
+                    this.busy = true;
+                    this.mensaje = 'Verificando conexión...';
+
+                    const online = await verificarInternet();
+
+                    if (!online) {
+                        this.busy = false;
+                        this.mensaje = 'Sin conexión a internet. Conéctate e inténtalo de nuevo.';
+                        return;
+                    }
+
+                    const prompt = window.__deferredInstallPrompt;
+                    let instaladaAhora = false;
+
+                    if (prompt) {
+                        this.mensaje = 'Confirma la instalación en el aviso del navegador...';
+
+                        try {
+                            prompt.prompt();
+                            const eleccion = await prompt.userChoice;
+                            window.__deferredInstallPrompt = null;
+                            this.instalable = false;
+                            instaladaAhora = !!(eleccion && eleccion.outcome === 'accepted');
+
+                            if (instaladaAhora) {
+                                this.yaInstalada = true;
+                            }
+                        } catch (error) {
+                            // El navegador no pudo mostrar el instalador: seguimos con la descarga.
+                        }
+                    }
+
+                    this.mensaje = 'Descargando la versión más reciente...';
+                    const actualizada = await actualizarServiceWorker();
+
+                    this.busy = false;
+                    this.mensaje = this.mensajeFinal(!!prompt, instaladaAhora, actualizada);
+                },
+
+                mensajeFinal(promptDisponible, instaladaAhora, actualizada) {
+                    if (instaladaAhora) {
+                        return actualizada
+                            ? 'App instalada con la última versión.'
+                            : 'App instalada. Ya puedes abrirla desde tu pantalla de inicio.';
+                    }
+
+                    if (this.yaInstalada) {
+                        return actualizada
+                            ? 'App actualizada a la última versión. Cierra y vuelve a abrirla.'
+                            : 'Ya tienes la última versión. Cierra y vuelve a abrir la app.';
+                    }
+
+                    if (promptDisponible) {
+                        return actualizada ? 'Nueva versión descargada.' : 'Ya tienes la última versión descargada.';
+                    }
+
+                    return 'Versión descargada. Para instalar, abre el menú del navegador (⋮) y elige "Agregar a pantalla de inicio".';
+                }
+            }
+        }
+
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {
-                navigator.serviceWorker.register('/service-worker.js?v=8', { updateViaCache: 'none' }).catch(function () {});
+                navigator.serviceWorker.register('/service-worker.js?v=9', { updateViaCache: 'none' }).catch(function () {});
             });
         }
     </script>
+
+    {{-- Alpine se inserta inline (mismo patrón que las vistas de campo) para que
+         su carga no dependa de una descarga externa que puede fallar en el túnel
+         o quedar en caché en el celular. Debe ir después de definir las
+         funciones x-data (authApp, pwaInstallApp, ...). --}}
+    @php
+        $alpineInline = file_get_contents(public_path('js/vendor/alpine.min.js'));
+    @endphp
+    @if (! empty($alpineInline))
+        <script>{!! $alpineInline !!}</script>
+    @endif
 </body>
 </html>

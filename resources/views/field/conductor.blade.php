@@ -306,8 +306,9 @@
                             console.warn('⚠️ nfcEncryption no disponible');
                         }
 
-                        // Escribir con bloqueo activado (lockAfterWrite = true)
-                        await window.nfcService.write(payloadFinal, true);
+                        // Escribir en la tarjeta (sin bloquearla: báscula debe
+                        // poder limpiarla y reutilizarla).
+                        await window.nfcService.write(payloadFinal);
 
                         this.modalEscritura = false;
                         this.tarjetaValidada = false;

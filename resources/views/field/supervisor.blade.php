@@ -406,8 +406,9 @@
                             console.warn('⚠️ nfcEncryption no disponible');
                         }
 
-                        // Escribir con bloqueo activado (lockAfterWrite = true)
-                        await window.nfcService.write(payloadFinal, true);
+                        // Escribir en la tarjeta (sin bloquearla: debe poder
+                        // reutilizarse en las etapas de conductor y báscula).
+                        await window.nfcService.write(payloadFinal);
 
                         const datosPanel = this.datosPendientes;
 
