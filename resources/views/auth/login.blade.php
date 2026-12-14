@@ -10,7 +10,7 @@
     <link rel="manifest" href="/manifest.json">
     <link rel="icon" href="/icons/icon-192.png" type="image/png">
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
-    <script src="/js/vendor/tailwindcss.js?v=11"></script>
+    <script src="/js/vendor/tailwindcss.js?v=12"></script>
     <style>[x-cloak] { display: none !important; }</style>
 </head>
 <body class="flex min-h-full items-center justify-center bg-gradient-to-br from-green-50 via-slate-50 to-emerald-100 px-4 py-10">

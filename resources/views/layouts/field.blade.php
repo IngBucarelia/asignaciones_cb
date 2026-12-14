@@ -41,7 +41,7 @@
             __campoRegistrar('Promesa rechazada: ' + (razon && razon.message ? razon.message : razon));
         });
     </script>
-    <script src="/js/vendor/tailwindcss.js?v=11"></script>
+    <script src="/js/vendor/tailwindcss.js?v=12"></script>
     <style>[x-cloak] { display: none !important; }</style>
 </head>
 <body class="min-h-full bg-slate-100 text-slate-900 antialiased">
@@ -282,9 +282,9 @@
             });
         }
     </script>
-    <script src="/js/nfc-service.js?v=11"></script>
-    <script src="/js/nfc-encryption.js?v=11"></script>
-    <script src="/js/offline-sync.js?v=11"></script>
+    <script src="/js/nfc-service.js?v=12"></script>
+    <script src="/js/nfc-encryption.js?v=12"></script>
+    <script src="/js/offline-sync.js?v=12"></script>
     @stack('scripts')
     {{-- Alpine se inserta al final y después de los scripts de la vista para
          garantizar que las funciones x-data ya existan y que no dependa de una

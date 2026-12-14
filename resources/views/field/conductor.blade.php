@@ -10,8 +10,9 @@
                     <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-amber-700">Etapa 2</p>
                     <h2 class="text-lg font-black leading-tight text-slate-900">Recolección en campo</h2>
                     <p class="mt-1 text-sm text-slate-600">
-                        Escanee la tarjeta programada por el supervisor, registre racimos y peso,
-                        y guarde los datos nuevamente en la tarjeta.
+                        Escanee la tarjeta programada por el supervisor, elija si es por malla
+                        o por timbos, registre la cantidad y los kilos de fruta, y guarde los
+                        datos nuevamente en la tarjeta.
                     </p>
                 </div>
                 <span class="shrink-0 rounded-full bg-amber-50 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-amber-700 ring-1 ring-amber-200">
@@ -86,8 +87,28 @@
                 <div class="mt-5 border-t border-slate-100 pt-4">
                     <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-green-700">Datos del conductor</p>
 
-                    <div class="mt-3 grid gap-4 sm:grid-cols-2">
-                        <div>
+                    <div class="mt-3">
+                        <p class="mb-1 block text-sm font-semibold text-slate-700">
+                            Tipo de registro <span class="text-red-600">*</span>
+                        </p>
+                        <div class="grid grid-cols-2 gap-3">
+                            <label class="flex cursor-pointer items-center gap-2 rounded-xl border px-4 py-3 text-sm font-bold transition"
+                                   :class="tipo === 'malla' ? 'border-amber-500 bg-amber-50 text-amber-800' : 'border-slate-300 bg-white text-slate-600'">
+                                <input type="radio" name="tipo" value="malla" x-model="tipo"
+                                       class="h-4 w-4 text-amber-600 focus:ring-amber-500">
+                                Por malla
+                            </label>
+                            <label class="flex cursor-pointer items-center gap-2 rounded-xl border px-4 py-3 text-sm font-bold transition"
+                                   :class="tipo === 'timbo' ? 'border-amber-500 bg-amber-50 text-amber-800' : 'border-slate-300 bg-white text-slate-600'">
+                                <input type="radio" name="tipo" value="timbo" x-model="tipo"
+                                       class="h-4 w-4 text-amber-600 focus:ring-amber-500">
+                                Por timbos
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                        <div x-show="tipo === 'malla'" x-cloak>
                             <label for="numero_racimos" class="mb-1 block text-sm font-semibold text-slate-700">
                                 Número de racimos <span class="text-red-600">*</span>
                             </label>
@@ -96,9 +117,18 @@
                                    class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm shadow-sm outline-none transition focus:border-amber-600 focus:ring-2 focus:ring-amber-600/30">
                         </div>
 
+                        <div x-show="tipo === 'timbo'" x-cloak>
+                            <label for="numero_timbos" class="mb-1 block text-sm font-semibold text-slate-700">
+                                Número de timbos <span class="text-red-600">*</span>
+                            </label>
+                            <input id="numero_timbos" x-model="numeroTimbos" type="text" inputmode="numeric"
+                                   placeholder="Ej. 45"
+                                   class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm shadow-sm outline-none transition focus:border-amber-600 focus:ring-2 focus:ring-amber-600/30">
+                        </div>
+
                         <div>
                             <label for="peso" class="mb-1 block text-sm font-semibold text-slate-700">
-                                Peso (kg) <span class="text-red-600">*</span>
+                                Kilos de fruta (kg) <span class="text-red-600">*</span>
                             </label>
                             <input id="peso" x-model="peso" type="text" inputmode="decimal"
                                    placeholder="Ej. 1520.50"
@@ -194,7 +224,9 @@
                 cargando: false,
                 tarjetaValidada: false,
                 datos: null,
+                tipo: 'malla',
                 numeroRacimos: '',
+                numeroTimbos: '',
                 peso: '',
                 placa: '',
                 error: '',
@@ -313,13 +345,20 @@
                         return;
                     }
 
+                    const tipo = this.tipo === 'timbo' ? 'timbo' : 'malla';
                     const racimos = Number.parseInt(String(this.numeroRacimos || '').replace(/\D/g, ''), 10);
+                    const timbos = Number.parseInt(String(this.numeroTimbos || '').replace(/\D/g, ''), 10);
                     const pesoNormalizado = String(this.peso || '').replace(',', '.').trim();
                     const peso = Number.parseFloat(pesoNormalizado);
                     const placaValue = String(this.placa || '').trim();
 
-                    if (!Number.isFinite(racimos) || racimos <= 0) {
-                        this.error = 'Escriba un número de racimos válido (mayor que cero).';
+                    if (tipo === 'malla') {
+                        if (!Number.isFinite(racimos) || racimos <= 0) {
+                            this.error = 'Escriba un número de racimos válido (mayor que cero).';
+                            return;
+                        }
+                    } else if (!Number.isFinite(timbos) || timbos <= 0) {
+                        this.error = 'Escriba un número de timbos válido (mayor que cero).';
                         return;
                     }
 
@@ -333,6 +372,8 @@
                         return;
                     }
 
+                    const numeroRacimos = tipo === 'malla' ? racimos : 0;
+                    const numeroTimbos = tipo === 'timbo' ? timbos : 0;
                     const fechaHoraConductor = window.NfcService.formatLocalDateTime(new Date());
 
                     // Datos para el panel administrativo. Se envían (o se
@@ -346,7 +387,9 @@
                         fecha_hora_supervisor: this.datos.fecha_hora_supervisor,
                         cedulas_cortadores: this.datos.cedulas_cortadores,
                         conductor_id: this.conductorId,
-                        numero_racimos: racimos,
+                        tipo: tipo,
+                        numero_racimos: numeroRacimos,
+                        numero_timbos: numeroTimbos,
                         peso: peso,
                         placa: placaValue,
                         fecha_hora_conductor: fechaHoraConductor,
@@ -354,9 +397,10 @@
 
                     const payload = window.NfcService.buildState2(this.datos, {
                         conductorId: this.conductorId,
-                        numeroRacimos: racimos,
+                        numeroRacimos: numeroRacimos,
                         peso: peso.toFixed(2),
-                        placa: placaValue,
+                        tipo: tipo,
+                        numeroTimbos: numeroTimbos,
                         fechaHoraConductor: fechaHoraConductor,
                     });
 
@@ -406,7 +450,9 @@
                         this.modalEscritura = false;
                         this.tarjetaValidada = false;
                         this.datos = null;
+                        this.tipo = 'malla';
                         this.numeroRacimos = '';
+                        this.numeroTimbos = '';
                         this.peso = '';
                         this.placa = '';
                         this.payloadPendiente = '';
@@ -506,7 +552,9 @@
                     this.panelEstado = '';
                     this.tarjetaValidada = false;
                     this.datos = null;
+                    this.tipo = 'malla';
                     this.numeroRacimos = '';
+                    this.numeroTimbos = '';
                     this.peso = '';
                     this.placa = '';
                     this.payloadPendiente = '';

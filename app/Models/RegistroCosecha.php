@@ -25,6 +25,8 @@ class RegistroCosecha extends Model
         'conductor_id',
         'numero_racimos',
         'peso',
+        'tipo',
+        'numero_timbos',
         'placa',
         'fecha_hora_conductor',
     ];
@@ -39,6 +41,7 @@ class RegistroCosecha extends Model
             'fecha_hora_supervisor' => 'datetime',
             'fecha_hora_conductor' => 'datetime',
             'numero_racimos' => 'integer',
+            'numero_timbos' => 'integer',
             'peso' => 'decimal:2',
         ];
     }

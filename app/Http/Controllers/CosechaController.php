@@ -34,6 +34,7 @@ class CosechaController extends Controller
             ->selectRaw('COUNT(*) as total_registros')
             ->selectRaw('COALESCE(SUM(peso), 0) as peso_total')
             ->selectRaw('COALESCE(SUM(numero_racimos), 0) as racimos_total')
+            ->selectRaw('COALESCE(SUM(numero_timbos), 0) as timbos_total')
             ->selectRaw('COALESCE(SUM(CASE WHEN fecha_hora_conductor IS NULL THEN 1 ELSE 0 END), 0) as pendientes_total')
             ->selectRaw('COALESCE(SUM(CASE WHEN fecha_hora_conductor IS NOT NULL THEN 1 ELSE 0 END), 0) as completados_total')
             ->first();
@@ -46,6 +47,7 @@ class CosechaController extends Controller
             ->selectRaw('COALESCE(SUM(CASE WHEN fecha_hora_conductor IS NULL THEN 1 ELSE 0 END), 0) as pendientes_total')
             ->selectRaw('COALESCE(SUM(CASE WHEN fecha_hora_conductor IS NOT NULL THEN 1 ELSE 0 END), 0) as completados_total')
             ->selectRaw('COALESCE(SUM(numero_racimos), 0) as racimos_total')
+            ->selectRaw('COALESCE(SUM(numero_timbos), 0) as timbos_total')
             ->selectRaw('COALESCE(SUM(peso), 0) as peso_total')
             ->groupBy('supervisor_id')
             ->orderByDesc('total_registros')
@@ -142,7 +144,9 @@ class CosechaController extends Controller
                 'integer',
                 Rule::exists('users', 'id')->where(fn ($query) => $query->where('role', User::ROLE_CONDUCTOR)),
             ],
+            'tipo' => ['nullable', Rule::in(['malla', 'timbo'])],
             'numero_racimos' => ['required', 'integer', 'min:0'],
+            'numero_timbos' => ['nullable', 'integer', 'min:0'],
             'peso' => ['required', 'numeric', 'min:0'],
             'placa' => ['nullable', 'string', 'max:50'],
             'fecha_hora_conductor' => ['required', 'date'],
@@ -178,7 +182,9 @@ class CosechaController extends Controller
                 'integer',
                 Rule::exists('users', 'id')->where(fn ($query) => $query->where('role', User::ROLE_CONDUCTOR)),
             ],
+            'tipo' => ['nullable', Rule::in(['malla', 'timbo'])],
             'numero_racimos' => ['required', 'integer', 'min:0'],
+            'numero_timbos' => ['nullable', 'integer', 'min:0'],
             'peso' => ['required', 'numeric', 'min:0'],
             'placa' => ['nullable', 'string', 'max:50'],
             'fecha_hora_conductor' => ['required', 'date'],
@@ -201,6 +207,11 @@ class CosechaController extends Controller
      */
     private function upsertRegistro(array $data): JsonResponse
     {
+        // Tipo por defecto (malla) para registros antiguos o tarjetas
+        // escritas antes del selector malla/timbos.
+        $data['tipo'] = $data['tipo'] ?? 'malla';
+        $data['numero_timbos'] = $data['numero_timbos'] ?? 0;
+
         $registro = RegistroCosecha::query()->firstOrNew([
             'batch_uuid' => $data['batch_uuid'],
         ]);
@@ -214,7 +225,9 @@ class CosechaController extends Controller
             if ($registro->exists) {
                 $registro->fill([
                     'conductor_id' => $data['conductor_id'],
+                    'tipo' => $data['tipo'],
                     'numero_racimos' => $data['numero_racimos'],
+                    'numero_timbos' => $data['numero_timbos'],
                     'peso' => $data['peso'],
                     'placa' => $data['placa'] ?? null,
                     'fecha_hora_conductor' => $data['fecha_hora_conductor'],

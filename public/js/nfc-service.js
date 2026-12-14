@@ -14,7 +14,7 @@
  *
  *   0
  *   1|batch_uuid|supervisor_id|numero_cuadrilla|numero_lote|fecha_hora_supervisor|cedulas_csv
- *   2|batch_uuid|supervisor_id|numero_cuadrilla|numero_lote|fecha_hora_supervisor|cedulas_csv|conductor_id|numero_racimos|peso|fecha_hora_conductor
+ *   2|batch_uuid|supervisor_id|numero_cuadrilla|numero_lote|fecha_hora_supervisor|cedulas_csv|conductor_id|numero_racimos|peso|fecha_hora_conductor|tipo|numero_timbos
  *
  * La copia pública se mantiene en public/js/nfc-service.js para que la PWA
  * funcione sin necesidad de compilar assets con Vite.
@@ -249,6 +249,11 @@
                     throw new NdefError('Los datos de la tarjeta están incompletos (Etapa 2).');
                 }
 
+                // Las tarjetas escritas antes del selector malla/timbos no
+                // traen los campos 11 y 12: se asume "malla".
+                const tipo = parts.length >= 13 && parts[11] === 'timbo' ? 'timbo' : 'malla';
+                const numeroTimbos = parts.length >= 13 ? (Number.parseInt(parts[12], 10) || 0) : 0;
+
                 return {
                     status: 2,
                     raw,
@@ -263,6 +268,8 @@
                         numero_racimos: Number.parseInt(parts[8], 10),
                         peso: Number.parseFloat(parts[9]),
                         fecha_hora_conductor: parts[10],
+                        tipo: tipo,
+                        numero_timbos: numeroTimbos,
                     },
                 };
             }
@@ -303,6 +310,8 @@
                 fields.numeroRacimos,
                 fields.peso,
                 fields.fechaHoraConductor,
+                fields.tipo || 'malla',
+                fields.numeroTimbos || 0,
             ].join('|');
         }
 

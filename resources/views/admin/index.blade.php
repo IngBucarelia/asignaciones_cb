@@ -108,7 +108,7 @@
     </form>
 
     {{-- Totales --}}
-    <div class="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+    <div class="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
         <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Registros</p>
             <p class="mt-1 text-2xl font-black text-slate-900">{{ number_format((int) ($totales->total_registros ?? 0), 0, ',', '.') }}</p>
@@ -127,6 +127,10 @@
         <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Racimos</p>
             <p class="mt-1 text-2xl font-black text-slate-900">{{ number_format((int) ($totales->racimos_total ?? 0), 0, ',', '.') }}</p>
+        </div>
+        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Timbos</p>
+            <p class="mt-1 text-2xl font-black text-slate-900">{{ number_format((int) ($totales->timbos_total ?? 0), 0, ',', '.') }}</p>
         </div>
         <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Peso total (kg)</p>
@@ -165,10 +169,14 @@
                             </span>
                         </div>
 
-                        <div class="mt-3 grid grid-cols-2 gap-2 text-xs">
+                        <div class="mt-3 grid grid-cols-3 gap-2 text-xs">
                             <div class="rounded-lg bg-white px-2.5 py-2 ring-1 ring-slate-200">
                                 <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Racimos</p>
                                 <p class="mt-0.5 font-black text-slate-900">{{ number_format((int) $grupo->racimos_total, 0, ',', '.') }}</p>
+                            </div>
+                            <div class="rounded-lg bg-white px-2.5 py-2 ring-1 ring-slate-200">
+                                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Timbos</p>
+                                <p class="mt-0.5 font-black text-slate-900">{{ number_format((int) $grupo->timbos_total, 0, ',', '.') }}</p>
                             </div>
                             <div class="rounded-lg bg-white px-2.5 py-2 ring-1 ring-slate-200">
                                 <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Peso (kg)</p>
@@ -201,7 +209,9 @@
                         <th class="whitespace-nowrap px-4 py-3">Lote / Cuadrilla</th>
                         <th class="whitespace-nowrap px-4 py-3">Supervisor</th>
                         <th class="whitespace-nowrap px-4 py-3">Conductor</th>
+                        <th class="whitespace-nowrap px-4 py-3">Tipo</th>
                         <th class="whitespace-nowrap px-4 py-3 text-right">Racimos</th>
+                        <th class="whitespace-nowrap px-4 py-3 text-right">Timbos</th>
                         <th class="whitespace-nowrap px-4 py-3 text-right">Peso (kg)</th>
                         <th class="whitespace-nowrap px-4 py-3 text-center">Cortadores</th>
                         <th class="whitespace-nowrap px-4 py-3 text-right">Detalle</th>
@@ -221,12 +231,13 @@
                         $pendientesGrupo = $grupo->whereNull('fecha_hora_conductor')->count();
                         $completadosGrupo = $grupo->whereNotNull('fecha_hora_conductor')->count();
                         $racimosGrupo = $grupo->sum(fn ($item) => (int) ($item->numero_racimos ?? 0));
+                        $timbosGrupo = $grupo->sum(fn ($item) => (int) ($item->numero_timbos ?? 0));
                         $pesoGrupo = $grupo->sum(fn ($item) => (float) ($item->peso ?? 0));
                     @endphp
 
                     <tbody class="bg-slate-100/80">
                         <tr>
-                            <td colspan="9" class="px-4 py-3">
+                            <td colspan="11" class="px-4 py-3">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div>
                                         <p class="text-xs font-black uppercase tracking-wider text-slate-700">
@@ -246,6 +257,9 @@
                                         </span>
                                         <span class="rounded-full bg-white px-2.5 py-1 text-slate-600 ring-1 ring-slate-200">
                                             Racimos {{ number_format($racimosGrupo, 0, ',', '.') }}
+                                        </span>
+                                        <span class="rounded-full bg-white px-2.5 py-1 text-slate-600 ring-1 ring-slate-200">
+                                            Timbos {{ number_format($timbosGrupo, 0, ',', '.') }}
                                         </span>
                                         <span class="rounded-full bg-white px-2.5 py-1 text-slate-600 ring-1 ring-slate-200">
                                             Peso {{ number_format($pesoGrupo, 2, ',', '.') }} kg
@@ -292,9 +306,29 @@
                                         </span>
                                     @endif
                                 </td>
+                                <td class="whitespace-nowrap px-4 py-3">
+                                    @if ($registro->tipo === 'timbo')
+                                        <span class="inline-flex rounded-full bg-purple-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-purple-700 ring-1 ring-purple-200">
+                                            Por timbos
+                                        </span>
+                                    @elseif ($registro->tipo === 'malla')
+                                        <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-600 ring-1 ring-slate-200">
+                                            Por malla
+                                        </span>
+                                    @else
+                                        <span class="font-normal text-slate-400">—</span>
+                                    @endif
+                                </td>
                                 <td class="whitespace-nowrap px-4 py-3 text-right font-bold text-slate-900">
                                     @if (! is_null($registro->numero_racimos))
                                         {{ number_format((int) $registro->numero_racimos, 0, ',', '.') }}
+                                    @else
+                                        <span class="font-normal text-slate-400">—</span>
+                                    @endif
+                                </td>
+                                <td class="whitespace-nowrap px-4 py-3 text-right font-bold text-slate-900">
+                                    @if (! is_null($registro->numero_timbos))
+                                        {{ number_format((int) $registro->numero_timbos, 0, ',', '.') }}
                                     @else
                                         <span class="font-normal text-slate-400">—</span>
                                     @endif
@@ -320,7 +354,7 @@
                             </tr>
 
                             <tr x-show="detalle" x-cloak class="bg-slate-50">
-                                <td colspan="9" class="px-4 py-4">
+                                <td colspan="11" class="px-4 py-4">
                                     <div class="grid gap-4 lg:grid-cols-3">
                                         <div class="lg:col-span-2">
                                             <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -347,6 +381,13 @@
                                                 @endif
                                             </p>
                                             <p><span class="font-bold text-slate-800">Código único:</span> <span class="break-all font-mono">{{ $registro->batch_uuid }}</span></p>
+                                            <p>
+                                                <span class="font-bold text-slate-800">Tipo de registro:</span>
+                                                {{ $registro->tipo === 'timbo' ? 'Por timbos' : ($registro->tipo === 'malla' ? 'Por malla' : '—') }}
+                                                @if ($registro->tipo === 'timbo' && ! is_null($registro->numero_timbos))
+                                                    ({{ number_format((int) $registro->numero_timbos, 0, ',', '.') }} timbos)
+                                                @endif
+                                            </p>
                                             <p><span class="font-bold text-slate-800">Corte supervisor:</span> {{ optional($registro->fecha_hora_supervisor)->format('d/m/Y H:i:s') ?? '—' }}</p>
                                             <p><span class="font-bold text-slate-800">Registro conductor:</span> {{ optional($registro->fecha_hora_conductor)->format('d/m/Y H:i:s') ?? '—' }}</p>
                                             @if ($registro->placa)
@@ -361,7 +402,7 @@
                 @empty
                     <tbody>
                         <tr>
-                            <td colspan="9" class="px-4 py-14 text-center">
+                            <td colspan="11" class="px-4 py-14 text-center">
                                 <p class="text-4xl">📭</p>
                                 <p class="mt-3 font-bold text-slate-700">No hay registros con los filtros actuales.</p>
                                 <p class="mt-1 text-sm text-slate-500">Los registros aparecerán aquí cuando el supervisor los envíe o cuando se procesen en báscula.</p>

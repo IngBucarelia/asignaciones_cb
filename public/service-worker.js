@@ -9,18 +9,18 @@
  */
 'use strict';
 
-const CACHE_VERSION = 'cosecha-cb-v11';
+const CACHE_VERSION = 'cosecha-cb-v12';
 const CACHE_NAME = 'cosecha-cb-cache-' + CACHE_VERSION;
 const LAST_NAVIGATION_KEY = 'cosecha-cb-last-navigation';
 
 const PRECACHE_PATHS = [
     './manifest.json',
     './offline.html',
-    './js/nfc-service.js?v=11',
-    './js/nfc-encryption.js?v=11',
-    './js/offline-sync.js?v=11',
-    './js/vendor/alpine.min.js?v=11',
-    './js/vendor/tailwindcss.js?v=11',
+    './js/nfc-service.js?v=12',
+    './js/nfc-encryption.js?v=12',
+    './js/offline-sync.js?v=12',
+    './js/vendor/alpine.min.js?v=12',
+    './js/vendor/tailwindcss.js?v=12',
     './icons/icon-192.png',
     './icons/icon-512.png',
     './icons/icon-512-maskable.png',

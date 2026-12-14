@@ -10,8 +10,8 @@
     <link rel="manifest" href="/manifest.json">
     <link rel="icon" href="/icons/icon-192.png" type="image/png">
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
-    <script src="/js/vendor/tailwindcss.js?v=11"></script>
-    <script defer src="/js/vendor/alpine.min.js?v=11"></script>
+    <script src="/js/vendor/tailwindcss.js?v=12"></script>
+    <script defer src="/js/vendor/alpine.min.js?v=12"></script>
     <style>[x-cloak] { display: none !important; }</style>
 </head>
 <body class="min-h-full bg-slate-100 text-slate-900 antialiased">

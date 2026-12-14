@@ -151,6 +151,8 @@ return [
         'cedulas_cortadores' => 'cédulas de cortadores',
         'conductor_id' => 'conductor',
         'numero_racimos' => 'número de racimos',
+        'numero_timbos' => 'número de timbos',
+        'tipo' => 'tipo de registro',
         'peso' => 'peso',
         'fecha_hora_conductor' => 'fecha y hora del conductor',
     ],

@@ -127,11 +127,17 @@
                         </dd>
                     </div>
                     <div class="rounded-xl bg-sky-50 px-3 py-2 ring-1 ring-sky-100">
-                        <dt class="text-[10px] font-bold uppercase tracking-wider text-sky-500">Número de racimos</dt>
-                        <dd class="mt-1 text-lg font-black text-sky-900" x-text="datos ? datos.numero_racimos : '—'"></dd>
+                        <dt class="text-[10px] font-bold uppercase tracking-wider text-sky-500">Tipo de registro</dt>
+                        <dd class="mt-1 text-lg font-black text-sky-900" x-text="datos && datos.tipo === 'timbo' ? 'Por timbos' : 'Por malla'"></dd>
                     </div>
                     <div class="rounded-xl bg-sky-50 px-3 py-2 ring-1 ring-sky-100">
-                        <dt class="text-[10px] font-bold uppercase tracking-wider text-sky-500">Peso (kg)</dt>
+                        <dt class="text-[10px] font-bold uppercase tracking-wider text-sky-500"
+                            x-text="datos && datos.tipo === 'timbo' ? 'Número de timbos' : 'Número de racimos'"></dt>
+                        <dd class="mt-1 text-lg font-black text-sky-900"
+                            x-text="datos ? (datos.tipo === 'timbo' ? datos.numero_timbos : datos.numero_racimos) : '—'"></dd>
+                    </div>
+                    <div class="rounded-xl bg-sky-50 px-3 py-2 ring-1 ring-sky-100">
+                        <dt class="text-[10px] font-bold uppercase tracking-wider text-sky-500">Kilos de fruta (kg)</dt>
                         <dd class="mt-1 text-lg font-black text-sky-900" x-text="datos ? datos.peso : '—'"></dd>
                     </div>
                     <div class="col-span-2 rounded-xl bg-sky-50 px-3 py-2 ring-1 ring-sky-100">
@@ -332,7 +338,9 @@
                         fecha_hora_supervisor: this.datos.fecha_hora_supervisor,
                         cedulas_cortadores: this.datos.cedulas_cortadores,
                         conductor_id: this.datos.conductor_id,
+                        tipo: this.datos.tipo || 'malla',
                         numero_racimos: this.datos.numero_racimos,
+                        numero_timbos: this.datos.numero_timbos,
                         peso: this.datos.peso,
                         fecha_hora_conductor: this.datos.fecha_hora_conductor,
                     };
