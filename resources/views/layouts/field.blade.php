@@ -41,7 +41,7 @@
             __campoRegistrar('Promesa rechazada: ' + (razon && razon.message ? razon.message : razon));
         });
     </script>
-    <script src="/js/vendor/tailwindcss.js?v=13"></script>
+    <script src="/js/vendor/tailwindcss.js?v=14"></script>
     <style>[x-cloak] { display: none !important; }</style>
 </head>
 <body class="min-h-full bg-slate-100 text-slate-900 antialiased">
@@ -55,8 +55,7 @@
                         <h1 class="truncate text-base font-bold leading-tight">@yield('title', 'Campo')</h1>
                     </div>
                 </div>
-                <form method="POST" action="{{ route('logout') }}"
-                      onsubmit="localStorage.removeItem('nfc_api_token'); localStorage.removeItem('nfc_user');">
+                <form method="POST" action="{{ route('logout') }}" data-logout-form>
                     @csrf
                     <button type="submit" class="rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/20">
                         Salir
@@ -283,6 +282,44 @@
         }
 
         // -------------------------------------------------------------------
+        // Cierre de sesión (funciona también sin conexión).
+        // Sin internet no se puede enviar el POST de logout: el WebAPK mostraría
+        // su pantalla nativa "No tienes conexión". En su lugar se borra la
+        // sesión local y se abre la pantalla de ingreso (servida desde la caché).
+        // -------------------------------------------------------------------
+        (function () {
+            var form = document.querySelector('form[data-logout-form]');
+
+            if (!form) {
+                return;
+            }
+
+            form.addEventListener('submit', function (event) {
+                if (window.OfflineAuth) {
+                    window.OfflineAuth.cerrarSesionLocal();
+                } else {
+                    try {
+                        localStorage.removeItem('nfc_api_token');
+                        localStorage.removeItem('nfc_user');
+                        localStorage.removeItem('offline_auth_credentials');
+                    } catch (error) {
+                        // Almacenamiento no disponible: se ignora.
+                    }
+                }
+
+                if (navigator.onLine === false) {
+                    event.preventDefault();
+
+                    if (window.OfflineAuth) {
+                        window.OfflineAuth.marcarLogoutPendiente();
+                    }
+
+                    window.location.assign('/login');
+                }
+            });
+        })();
+
+        // -------------------------------------------------------------------
         // Al recuperar conexión: refrescar la lista de usuarios offline y
         // validar la sesión. Si el token ya no sirve se intenta un re-login
         // silencioso con las credenciales guardadas; si tampoco funciona
@@ -293,6 +330,23 @@
 
             function sincronizar() {
                 if (verificando || !navigator.onLine) {
+                    return;
+                }
+
+                // Si se cerró sesión sin conexión, invalidarla ahora en el servidor.
+                if (window.OfflineAuth && window.OfflineAuth.hayLogoutPendiente()) {
+                    verificando = true;
+
+                    var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+
+                    window.OfflineAuth.procesarLogoutPendiente(csrfMeta ? csrfMeta.content : '').then(function (ok) {
+                        verificando = false;
+
+                        if (ok) {
+                            window.location.assign('/login');
+                        }
+                    });
+
                     return;
                 }
 
@@ -339,10 +393,10 @@
             }
         })();
     </script>
-    <script src="/js/offline-auth.js?v=13"></script>
-    <script src="/js/nfc-service.js?v=13"></script>
-    <script src="/js/nfc-encryption.js?v=13"></script>
-    <script src="/js/offline-sync.js?v=13"></script>
+    <script src="/js/offline-auth.js?v=14"></script>
+    <script src="/js/nfc-service.js?v=14"></script>
+    <script src="/js/nfc-encryption.js?v=14"></script>
+    <script src="/js/offline-sync.js?v=14"></script>
     @stack('scripts')
     {{-- Alpine se inserta al final y después de los scripts de la vista para
          garantizar que las funciones x-data ya existan y que no dependa de una

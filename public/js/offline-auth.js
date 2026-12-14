@@ -19,6 +19,7 @@
     const CRED_KEY = 'offline_auth_credentials';
     const USER_KEY = 'nfc_user';
     const TOKEN_KEY = 'nfc_api_token';
+    const LOGOUT_KEY = 'logout_pendiente';
 
     // Vigencia de la lista descargada: al día siguiente debe volver a
     // descargarse para reflejar altas, bajas y cambios de contraseña.
@@ -217,6 +218,9 @@
             if (usuario) {
                 store.setItem(USER_KEY, JSON.stringify(usuario));
             }
+
+            // Al iniciar sesión se cancela cualquier cierre pendiente.
+            limpiarLogoutPendiente();
         } catch (error) {
             // Almacenamiento no disponible: se ignora.
         }
@@ -235,6 +239,115 @@
         } catch (error) {
             // Almacenamiento no disponible: se ignora.
         }
+    }
+
+    /**
+     * Cierre de sesión local: borra el token, el usuario y las credenciales
+     * guardadas en este teléfono. Funciona sin conexión (no contacta al
+     * servidor); la sesión del servidor se invalida al recuperar internet.
+     */
+    function cerrarSesionLocal() {
+        limpiarSesion();
+
+        const store = almacen();
+
+        if (!store) {
+            return;
+        }
+
+        try {
+            store.removeItem(CRED_KEY);
+        } catch (error) {
+            // Almacenamiento no disponible: se ignora.
+        }
+    }
+
+    /**
+     * Marca que se cerró sesión sin conexión y que falta invalidarla en el
+     * servidor cuando vuelva internet.
+     */
+    function marcarLogoutPendiente() {
+        const store = almacen();
+
+        if (!store) {
+            return;
+        }
+
+        try {
+            store.setItem(LOGOUT_KEY, '1');
+        } catch (error) {
+            // Almacenamiento no disponible: se ignora.
+        }
+    }
+
+    function hayLogoutPendiente() {
+        const store = almacen();
+
+        if (!store) {
+            return false;
+        }
+
+        try {
+            return store.getItem(LOGOUT_KEY) === '1';
+        } catch (error) {
+            return false;
+        }
+    }
+
+    function limpiarLogoutPendiente() {
+        const store = almacen();
+
+        if (!store) {
+            return;
+        }
+
+        try {
+            store.removeItem(LOGOUT_KEY);
+        } catch (error) {
+            // Almacenamiento no disponible: se ignora.
+        }
+    }
+
+    /**
+     * Invalida la sesión del servidor (requiere conexión y el token CSRF de la
+     * página actual). Devuelve una promesa con true si el servidor procesó el
+     * cierre de sesión.
+     */
+    function invalidarSesionServidor(csrfToken) {
+        return fetch(apiUrl('/logout'), {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': csrfToken || '',
+                'Accept': 'text/html,application/xhtml+xml',
+            },
+            credentials: 'same-origin',
+            redirect: 'manual',
+        }).then(function (response) {
+            // Con redirect:'manual' el navegador entrega una respuesta opaca
+            // (status 0) cuando el servidor redirige a /login: eso confirma que
+            // el POST se procesó.
+            return response.status === 0 || response.type === 'opaqueredirect' || response.ok || response.redirected;
+        }).catch(function () {
+            return false;
+        });
+    }
+
+    /**
+     * Si quedó un cierre de sesión pendiente (hecho sin conexión) y ya hay
+     * internet, invalida la sesión del servidor y limpia la marca.
+     */
+    function procesarLogoutPendiente(csrfToken) {
+        if (!hayLogoutPendiente() || global.navigator.onLine === false) {
+            return Promise.resolve(false);
+        }
+
+        return invalidarSesionServidor(csrfToken).then(function (ok) {
+            if (ok) {
+                limpiarLogoutPendiente();
+            }
+
+            return ok;
+        });
     }
 
     /**
@@ -284,6 +397,7 @@
         CRED_KEY,
         USER_KEY,
         TOKEN_KEY,
+        LOGOUT_KEY,
         TTL_MS,
         RUTAS_POR_ROL,
         apiUrl,
@@ -298,6 +412,11 @@
         rutaPorRol,
         guardarSesion,
         limpiarSesion,
+        cerrarSesionLocal,
+        marcarLogoutPendiente,
+        hayLogoutPendiente,
+        limpiarLogoutPendiente,
+        procesarLogoutPendiente,
         reLoginSilencioso,
     };
 })(window);

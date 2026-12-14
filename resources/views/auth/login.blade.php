@@ -10,9 +10,9 @@
     <link rel="manifest" href="/manifest.json">
     <link rel="icon" href="/icons/icon-192.png" type="image/png">
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
-    <script src="/js/vendor/tailwindcss.js?v=13"></script>
-    <script src="/js/vendor/bcrypt.min.js?v=13"></script>
-    <script src="/js/offline-auth.js?v=13"></script>
+    <script src="/js/vendor/tailwindcss.js?v=14"></script>
+    <script src="/js/vendor/bcrypt.min.js?v=14"></script>
+    <script src="/js/offline-auth.js?v=14"></script>
     <style>[x-cloak] { display: none !important; }</style>
 </head>
 <body class="flex min-h-full items-center justify-center bg-gradient-to-br from-green-50 via-slate-50 to-emerald-100 px-4 py-10">
@@ -103,7 +103,27 @@
                 // Credenciales guardadas, intentar reconectar
                 checkConnection();
             }
+
+            procesarLogoutPendiente();
         });
+
+        // Si se cerró sesión sin conexión, invalidar la sesión del servidor en
+        // cuanto vuelva internet (la página se recarga con un token CSRF válido).
+        function procesarLogoutPendiente() {
+            if (!window.OfflineAuth || !OfflineAuth.hayLogoutPendiente() || navigator.onLine === false) {
+                return;
+            }
+
+            const meta = document.querySelector('meta[name="csrf-token"]');
+
+            OfflineAuth.procesarLogoutPendiente(meta ? meta.content : '').then(function (ok) {
+                if (ok) {
+                    window.location.reload();
+                }
+            });
+        }
+
+        window.addEventListener('online', procesarLogoutPendiente);
 
         async function checkConnection() {
             try {

@@ -9,8 +9,10 @@
  * - El backend usa batch_uuid como clave única (firstOrCreate), por lo que
  *   reenviar un registro nunca genera duplicados.
  * - Cada elemento indica su endpoint (báscula, supervisor o conductor) y el
- *   rol que debe sincronizarlo; los elementos de otro rol o de otro usuario
- *   se dejan en cola para no enviarlos con un token ajeno.
+ *   rol que debe sincronizarlo; los elementos de otro rol se dejan en cola
+ *   para no enviarlos con un token ajeno. La pertenencia real la valida el
+ *   servidor: si un registro es de otro usuario responde 403 y el registro
+ *   se mantiene en cola.
  *
  * La copia pública se mantiene en public/js/offline-sync.js para que la PWA
  * funcione sin necesidad de compilar assets con Vite.
@@ -168,35 +170,13 @@
     }
 
     /**
-     * Evita que un Supervisor A envíe la cola de un Supervisor B desde el
-     * mismo teléfono. El servidor también valida la propiedad.
+     * Registros pendientes de un rol concreto. El conteo es por rol (no por
+     * usuario) para que refleje lo que realmente está guardado en el teléfono;
+     * la pertenencia de cada registro la valida el servidor al sincronizar.
      */
-    function belongsToUser(registro, usuario) {
-        if (!usuario || !usuario.id) {
-            return true;
-        }
-
-        const role = roleOf(registro);
-
-        if (role === 'supervisor' && registro.supervisor_id) {
-            return String(registro.supervisor_id) === String(usuario.id);
-        }
-
-        if (role === 'conductor' && registro.conductor_id) {
-            return String(registro.conductor_id) === String(usuario.id);
-        }
-
-        return true;
-    }
-
-    /**
-     * Registros pendientes de un rol concreto para el usuario actual.
-     */
-    function allForRole(role, usuario = currentUser()) {
+    function allForRole(role) {
         return all().then((items) =>
-            (items || []).filter(
-                (item) => roleOf(item) === role && belongsToUser(item, usuario)
-            )
+            (items || []).filter((item) => roleOf(item) === role)
         );
     }
 
@@ -268,12 +248,10 @@
                     const registro = pendientes[index];
 
                     // Un equipo puede cambiar de usuario. Si el registro fue
-                    // creado por otro rol o por otra persona se deja en cola y
-                    // se continúa con los demás, sin usar un token ajeno.
-                    if (
-                        (usuario && usuario.role && roleOf(registro) !== usuario.role) ||
-                        !belongsToUser(registro, usuario)
-                    ) {
+                    // creado por otro rol se deja en cola y se continúa con
+                    // los demás, sin usar un token ajeno. La pertenencia al
+                    // usuario la decide el servidor (403) al enviarlo.
+                    if (usuario && usuario.role && roleOf(registro) !== usuario.role) {
                         return sendOne(index + 1);
                     }
 
@@ -309,13 +287,21 @@
                                 return remove(registro.batch_uuid);
                             }
 
-                            // 401/403: token vencido, rol incorrecto o registro
-                            // de otro usuario. Se detiene la cola hasta que la
-                            // persona vuelva a iniciar sesión.
-                            if (response.status === 401 || response.status === 403) {
+                            // 401: token vencido. Se detiene la cola hasta que
+                            // la persona vuelva a iniciar sesión.
+                            if (response.status === 401) {
                                 authFailed = true;
 
                                 return Promise.reject(new Error('auth'));
+                            }
+
+                            // 403: el registro pertenece a otro usuario (un
+                            // teléfono puede ser compartido). Se deja en cola y
+                            // se continúa con los demás.
+                            if (response.status === 403) {
+                                failed += 1;
+
+                                return undefined;
                             }
 
                             // 422 (validación) u otro error del servidor: se
