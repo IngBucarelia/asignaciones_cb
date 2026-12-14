@@ -77,6 +77,9 @@
                     <span x-text="busy ? 'Descargando...' : textoBoton"></span>
                 </button>
                 <p x-cloak x-show="mensaje" class="mt-3 text-center text-xs font-medium text-slate-600" x-text="mensaje"></p>
+                <p x-cloak x-show="sinPrompt && !mensaje" class="mt-3 text-center text-xs text-slate-500">
+                    Si el botón no instala la app, abre el menú ⋮ de Chrome y toca «Instalar aplicación» o «Agregar a pantalla de inicio».
+                </p>
             </div>
         </div>
 
@@ -238,6 +241,7 @@
                 instalable: false,
                 yaInstalada: window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true,
                 mensaje: '',
+                sinPrompt: false,
 
                 get textoBoton() {
                     return this.yaInstalada ? '🔄 Descargar / actualizar app' : '📲 Descargar app';
@@ -250,13 +254,22 @@
 
                     window.addEventListener('pwa-instalable', () => {
                         this.instalable = true;
+                        this.sinPrompt = false;
                     });
 
                     window.addEventListener('appinstalled', () => {
                         this.yaInstalada = true;
                         this.instalable = false;
-                        this.mensaje = 'App instalada correctamente. Ábrela desde tu pantalla de inicio.';
+                        this.mensaje = 'App instalada. Búscala como "Asignaciones" en tu cajón de aplicaciones (desliza hacia arriba en la pantalla de inicio).';
                     });
+
+                    // Si el navegador no ofrece la instalación automática (iOS,
+                    // o cuando la app ya está instalada), mostrar la guía manual.
+                    setTimeout(() => {
+                        if (!this.instalable && !this.yaInstalada) {
+                            this.sinPrompt = true;
+                        }
+                    }, 2500);
                 },
 
                 async descargar() {
@@ -310,8 +323,8 @@
                 mensajeFinal(promptDisponible, instaladaAhora, actualizada) {
                     if (instaladaAhora) {
                         return actualizada
-                            ? 'App instalada con la última versión.'
-                            : 'App instalada. Ya puedes abrirla desde tu pantalla de inicio.';
+                            ? 'App instalada con la última versión. Búscala como "Asignaciones" en tu cajón de aplicaciones.'
+                            : 'App instalada. Búscala como "Asignaciones" en tu cajón de aplicaciones (desliza hacia arriba en la pantalla de inicio).';
                     }
 
                     if (this.yaInstalada) {
@@ -324,7 +337,7 @@
                         return actualizada ? 'Nueva versión descargada.' : 'Ya tienes la última versión descargada.';
                     }
 
-                    return 'Versión descargada. Para instalar: toca el menú ⋮ de Chrome y elige "Instalar aplicación" o "Agregar a pantalla de inicio".';
+                    return 'Este navegador no instala la app por sí solo. Abre el menú ⋮ de Chrome y elige "Instalar aplicación" o "Agregar a pantalla de inicio".';
                 }
             }
         }

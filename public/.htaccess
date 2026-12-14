@@ -23,3 +23,17 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# ---------------------------------------------------------------------------
+# PWA: el manifest y el service worker NUNCA deben quedar cacheados por el
+# navegador. Si se cachean (por defecto 7 dias), un celular que ya visito la
+# app sigue leyendo el manifest/iconos viejos y la instalacion se comporta de
+# forma erratica ("ya esta instalada" pero el icono no aparece).
+# ---------------------------------------------------------------------------
+<IfModule mod_headers.c>
+    <FilesMatch "^(manifest\.json|service-worker\.js)$">
+        Header set Cache-Control "no-cache, no-store, must-revalidate"
+        Header set Pragma "no-cache"
+        Header set Expires "0"
+    </FilesMatch>
+</IfModule>
