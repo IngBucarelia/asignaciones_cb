@@ -2,8 +2,25 @@
 
 use App\Http\Controllers\CosechaController;
 use App\Http\Controllers\NfcEncryptionController;
+use App\Http\Controllers\OfflineAuthController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| Login sin conexión (PWA)
+|--------------------------------------------------------------------------
+| Son rutas públicas porque se usan desde la pantalla de ingreso, antes de
+| tener sesión: la lista de usuarios permite entrar por primera vez sin
+| internet en un teléfono compartido y el login JSON renueva el token.
+*/
+Route::post('/login', [OfflineAuthController::class, 'login'])
+    ->middleware('throttle:10,1')
+    ->name('api.login');
+
+Route::get('/offline-usuarios', [OfflineAuthController::class, 'usuarios'])
+    ->middleware('throttle:30,1')
+    ->name('api.offline-usuarios');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/cosechas/supervisor', [CosechaController::class, 'registrarSupervisorApi'])

@@ -281,7 +281,65 @@
                 navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' }).catch(function () {});
             });
         }
+
+        // -------------------------------------------------------------------
+        // Al recuperar conexión: refrescar la lista de usuarios offline y
+        // validar la sesión. Si el token ya no sirve se intenta un re-login
+        // silencioso con las credenciales guardadas; si tampoco funciona
+        // (usuario dado de baja o contraseña cambiada) se cierra la sesión.
+        // -------------------------------------------------------------------
+        (function () {
+            var verificando = false;
+
+            function sincronizar() {
+                if (verificando || !navigator.onLine) {
+                    return;
+                }
+
+                verificando = true;
+
+                if (window.OfflineAuth) {
+                    window.OfflineAuth.descargarLista().catch(function () {});
+                }
+
+                var token = localStorage.getItem('nfc_api_token');
+                var headers = { Accept: 'application/json' };
+
+                if (token) {
+                    headers.Authorization = 'Bearer ' + token;
+                }
+
+                fetch('/api/me?ts=' + Date.now(), { cache: 'no-store', headers: headers })
+                    .then(function (response) {
+                        if (response.ok || response.status !== 401 || !window.OfflineAuth) {
+                            return null;
+                        }
+
+                        return window.OfflineAuth.reLoginSilencioso().then(function (resultado) {
+                            if (!resultado.ok && resultado.motivo === 'credenciales') {
+                                window.OfflineAuth.limpiarSesion();
+                                window.location.assign('/login');
+                            }
+
+                            return null;
+                        });
+                    })
+                    .catch(function () {})
+                    .then(function () {
+                        verificando = false;
+                    });
+            }
+
+            window.addEventListener('online', sincronizar);
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', sincronizar);
+            } else {
+                sincronizar();
+            }
+        })();
     </script>
+    <script src="/js/offline-auth.js?v=13"></script>
     <script src="/js/nfc-service.js?v=13"></script>
     <script src="/js/nfc-encryption.js?v=13"></script>
     <script src="/js/offline-sync.js?v=13"></script>

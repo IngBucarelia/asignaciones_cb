@@ -11,6 +11,8 @@
     <link rel="icon" href="/icons/icon-192.png" type="image/png">
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
     <script src="/js/vendor/tailwindcss.js?v=13"></script>
+    <script src="/js/vendor/bcrypt.min.js?v=13"></script>
+    <script src="/js/offline-auth.js?v=13"></script>
     <style>[x-cloak] { display: none !important; }</style>
 </head>
 <body class="flex min-h-full items-center justify-center bg-gradient-to-br from-green-50 via-slate-50 to-emerald-100 px-4 py-10">
@@ -32,12 +34,13 @@
                 </div>
             @endif
 
-            <form method="POST" action="{{ route('login.attempt') }}" x-data="authApp()" x-init="initOfflineLogin()" class="space-y-4">
+            <form method="POST" action="{{ route('login.attempt') }}" x-data="authApp()" x-init="initOfflineLogin()" @submit="enviarLogin($event)" class="space-y-4">
                 @csrf
                 
-                <div x-show="offline" x-cloak class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                <div x-show="!online" x-cloak class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
                     <p class="font-bold">Modo sin conexión</p>
-                    <p class="mt-1">Estás utilizando credenciales guardadas localmente. Se te pedirá validar con el servidor al recuperar la conexión.</p>
+                    <p x-show="listaVigente" class="mt-1">Puedes ingresar sin internet con tu correo y contraseña; se validarán contra la lista descargada en este teléfono.</p>
+                    <p x-show="!listaVigente" class="mt-1">La lista de usuarios de este teléfono no está actualizada. Conéctate a internet y usa «Descargar / actualizar app» para poder entrar sin conexión.</p>
                 </div>
 
                 <div>
@@ -50,7 +53,7 @@
                 <div x-data="{ visible: false }">
                     <label for="password" class="mb-1 block text-sm font-semibold text-slate-700">Contraseña</label>
                     <div class="relative">
-                        <input id="password" name="password" :type="visible ? 'text' : 'password'" required autocomplete="current-password"
+                        <input id="password" name="password" :type="visible ? 'text' : 'password'" x-model="formData.password" required autocomplete="current-password"
                                class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 pr-20 text-sm shadow-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30"
                                placeholder="••••••••">
                         <button type="button" @click="visible = !visible"
@@ -65,9 +68,11 @@
                     Recordarme en este dispositivo
                 </label>
 
+                <p x-cloak x-show="mensajeOffline" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" x-text="mensajeOffline"></p>
+
                 <button type="submit"
                         class="w-full rounded-xl bg-green-800 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-green-900/20 transition hover:bg-green-900 focus:outline-none focus:ring-2 focus:ring-green-600 focus:ring-offset-2">
-                    <span x-text="offline ? 'Ingresar (offline)' : 'Ingresar'"></span>
+                    <span x-text="online ? 'Ingresar' : 'Ingresar (offline)'"></span>
                 </button>
             </form>
 
@@ -123,38 +128,121 @@
             }
         }
 
-        // Objeto para manejar el estado de login offline
+        // Objeto para manejar el estado de login offline.
         function authApp() {
             return {
-                offline: false,
-                savedCredentials: null,
+                online: navigator.onLine !== false,
+                listaVigente: false,
+                mensajeOffline: '',
                 formData: {
                     email: '',
                     password: ''
                 },
                 initOfflineLogin() {
-                    // Verificar si hay credenciales guardadas
-                    try {
-                        const saved = JSON.parse(localStorage.getItem('offline_auth_credentials') || 'null');
-                        if (saved) {
-                            this.offline = true;
-                            this.savedCredentials = saved;
-                            this.formData.email = saved.email || '';
-                        }
-                    } catch (e) {
-                        // Error al leer localStorage
+                    const self = this;
+
+                    this.online = navigator.onLine !== false;
+
+                    window.addEventListener('online', function () {
+                        self.online = true;
+                        self.sincronizarLista();
+                    });
+
+                    window.addEventListener('offline', function () {
+                        self.online = false;
+                    });
+
+                    const cred = window.OfflineAuth ? OfflineAuth.leerCredenciales() : null;
+
+                    if (cred) {
+                        this.formData.email = cred.email || '';
+                    }
+
+                    const lista = window.OfflineAuth ? OfflineAuth.leerLista() : null;
+                    this.listaVigente = window.OfflineAuth ? OfflineAuth.listaVigente(lista) : false;
+
+                    if (this.online) {
+                        this.sincronizarLista();
                     }
                 },
-                async login(event) {
-                    const form = event.target;
-                    
-                    // Si estamos offline, guardar credenciales para luego
-                    if (this.offline) {
-                        localStorage.setItem('offline_auth_credentials', JSON.stringify(this.formData));
+                // Descarga la lista de usuarios en segundo plano para poder
+                // entrar sin conexión y para reflejar altas y bajas cuanto antes.
+                sincronizarLista() {
+                    if (!window.OfflineAuth) {
+                        return;
                     }
-                    
-                    // Formulario normal, el servidor se encarga de validar
-                    return true;
+
+                    const self = this;
+
+                    OfflineAuth.descargarLista().then(function () {
+                        self.listaVigente = true;
+                    }).catch(function () {});
+                },
+                async enviarLogin(event) {
+                    // Con conexión: se envía normal al servidor y se guardan las
+                    // credenciales para poder entrar sin internet la próxima vez.
+                    if (navigator.onLine !== false) {
+                        if (window.OfflineAuth) {
+                            OfflineAuth.guardarCredenciales(
+                                (this.formData.email || '').trim().toLowerCase(),
+                                this.formData.password || ''
+                            );
+                        }
+
+                        return;
+                    }
+
+                    // Sin conexión: NUNCA enviar el POST. Si se envía, el navegador
+                    // no puede resolverlo y el WebAPK muestra su pantalla nativa
+                    // "No tienes conexión". En su lugar se valida la contraseña
+                    // contra la lista de usuarios descargada en el teléfono.
+                    event.preventDefault();
+                    this.mensajeOffline = '';
+
+                    if (!window.OfflineAuth) {
+                        this.mensajeOffline = 'Sin conexión y la app no terminó de cargar. Cierra la app y vuelve a abrirla.';
+                        return;
+                    }
+
+                    const email = (this.formData.email || '').trim().toLowerCase();
+                    const password = this.formData.password || '';
+                    const resultado = OfflineAuth.buscarUsuario(email);
+
+                    if (!resultado.lista || resultado.lista.usuarios.length === 0) {
+                        this.mensajeOffline = 'Sin conexión y este teléfono todavía no descargó la lista de usuarios. Conéctate a internet, entra una vez y usa «Descargar / actualizar app».';
+                        return;
+                    }
+
+                    if (!OfflineAuth.listaVigente(resultado.lista)) {
+                        this.mensajeOffline = 'Sin conexión y la lista de usuarios tiene más de un día. Conéctate a internet y usa «Descargar / actualizar app» para actualizarla antes de entrar sin conexión.';
+                        return;
+                    }
+
+                    if (!resultado.usuario) {
+                        this.mensajeOffline = 'Sin conexión. Este correo no está en la lista de usuarios activos de este teléfono. Verifícalo con tu administrador.';
+                        return;
+                    }
+
+                    if (!OfflineAuth.verificarPassword(resultado.usuario, password)) {
+                        this.mensajeOffline = 'Sin conexión. Correo o contraseña incorrectos.';
+                        return;
+                    }
+
+                    const destino = OfflineAuth.rutaPorRol(resultado.usuario.role);
+
+                    if (!destino) {
+                        this.mensajeOffline = 'Sin conexión y tu usuario no tiene una pantalla asignada. Conéctate a internet para ingresar.';
+                        return;
+                    }
+
+                    OfflineAuth.guardarSesion(null, {
+                        id: resultado.usuario.id,
+                        name: resultado.usuario.name,
+                        role: resultado.usuario.role
+                    });
+
+                    this.mensajeOffline = 'Ingresando sin conexión...';
+                    window.location.assign(destino);
                 }
             }
         }
@@ -312,12 +400,39 @@
                         this.mensaje = 'Descargando la versión más reciente...';
                         const actualizada = await actualizarServiceWorker();
 
-                        this.mensaje = this.mensajeFinal(!!prompt, instaladaAhora, actualizada);
+                        // Descargar también la lista de usuarios de campo para
+                        // poder iniciar sesión sin conexión en este teléfono.
+                        let usuarios = null;
+
+                        try {
+                            const lista = await OfflineAuth.descargarLista();
+                            usuarios = (lista && Array.isArray(lista.usuarios)) ? lista.usuarios.length : 0;
+                        } catch (error) {
+                            usuarios = -1;
+                        }
+
+                        this.mensaje = this.mensajeFinal(!!prompt, instaladaAhora, actualizada) + this.mensajeUsuarios(usuarios);
                     } catch (error) {
                         this.mensaje = 'No se pudo completar la descarga. Abre el menú del navegador (⋮) y elige "Agregar a pantalla de inicio".';
                     } finally {
                         this.busy = false;
                     }
+                },
+
+                mensajeUsuarios(cantidad) {
+                    if (!window.OfflineAuth) {
+                        return '';
+                    }
+
+                    if (cantidad > 0) {
+                        return ' Usuarios disponibles sin conexión: ' + cantidad + '.';
+                    }
+
+                    if (cantidad === 0) {
+                        return ' Todavía no hay usuarios de campo registrados.';
+                    }
+
+                    return ' No se pudo descargar la lista de usuarios; inténtalo de nuevo.';
                 },
 
                 mensajeFinal(promptDisponible, instaladaAhora, actualizada) {
