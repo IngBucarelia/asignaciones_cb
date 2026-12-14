@@ -362,6 +362,17 @@
             return new TextEncoder().encode(String(value)).length;
         }
 
+        /**
+         * Tamaño estimado, en bytes, que ocupará el payload una vez encriptado
+         * (formato iv:tag:ciphertext en hexadecimal). Debe usarse para validar
+         * la capacidad real de la tarjeta antes de escribir.
+         */
+        static estimateEncryptedByteLength(value) {
+            // iv(12B) + tag(16B) en hex = 24 + 32 caracteres,
+            // 2 separadores ':' y el ciphertext en hex = 2 * tamaño original.
+            return 58 + 2 * NfcService.byteLength(value);
+        }
+
         _splitCedulas(csv) {
             return String(csv || '')
                 .split(',')

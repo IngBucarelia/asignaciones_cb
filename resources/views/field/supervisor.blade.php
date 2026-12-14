@@ -161,7 +161,7 @@
                 </p>
 
                 <div class="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-center text-xs font-semibold text-slate-500">
-                    Contenido: <span x-text="bytesPayload"></span> bytes
+                    Contenido cifrado: <span x-text="bytesPayload"></span> bytes
                 </div>
                 <p x-show="datosPendientes" class="mt-2 text-center text-[10px] leading-relaxed text-slate-400">
                     Código único:
@@ -368,7 +368,9 @@
 
                     const payload = window.NfcService.buildState1(datos);
 
-                    this.bytesPayload = window.NfcService.byteLength(payload);
+                    // La tarjeta almacena el contenido encriptado (hex), por lo
+                    // que se valida el tamaño real que se escribirá.
+                    this.bytesPayload = window.NfcService.estimateEncryptedByteLength(payload);
 
                     if (this.bytesPayload > 880) {
                         this.error = 'El contenido (' + this.bytesPayload + ' bytes) excede la capacidad de una tarjeta NTAG216. Reduzca la cantidad de cédulas.';

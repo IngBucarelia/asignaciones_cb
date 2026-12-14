@@ -148,6 +148,59 @@ class CosechaController extends Controller
             'fecha_hora_conductor' => ['required', 'date'],
         ]);
 
+        return $this->upsertRegistro($data);
+    }
+
+    /**
+     * Registro idempotente enviado desde la Etapa 2 (conductor).
+     *
+     * El conductor ya tiene, en la tarjeta, los datos del supervisor; al
+     * registrar racimos, peso y placa puede sincronizar el registro completo
+     * al panel igual que báscula. Como batch_uuid es la clave única, si
+     * báscula procesa después la tarjeta la operación no duplica filas.
+     */
+    public function registrarConductorApi(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'batch_uuid' => ['required', 'uuid'],
+            'supervisor_id' => [
+                'required',
+                'integer',
+                Rule::exists('users', 'id')->where(fn ($query) => $query->where('role', User::ROLE_SUPERVISOR)),
+            ],
+            'numero_cuadrilla' => ['required', 'string', 'max:50'],
+            'numero_lote' => ['required', 'string', 'max:50'],
+            'fecha_hora_supervisor' => ['required', 'date'],
+            'cedulas_cortadores' => ['required', 'array', 'min:1'],
+            'cedulas_cortadores.*' => ['required', 'string', 'max:30'],
+            'conductor_id' => [
+                'required',
+                'integer',
+                Rule::exists('users', 'id')->where(fn ($query) => $query->where('role', User::ROLE_CONDUCTOR)),
+            ],
+            'numero_racimos' => ['required', 'integer', 'min:0'],
+            'peso' => ['required', 'numeric', 'min:0'],
+            'placa' => ['nullable', 'string', 'max:50'],
+            'fecha_hora_conductor' => ['required', 'date'],
+        ]);
+
+        // Un conductor solo puede sincronizar sus propios registros.
+        if ((int) $data['conductor_id'] !== (int) $request->user()->id) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Solo puede registrar datos de su propio usuario conductor.',
+            ], 403);
+        }
+
+        return $this->upsertRegistro($data);
+    }
+
+    /**
+     * Inserta o completa un registro usando batch_uuid como clave única.
+     * Compartido por los registros de báscula (Etapa 3) y conductor (Etapa 2).
+     */
+    private function upsertRegistro(array $data): JsonResponse
+    {
         $registro = RegistroCosecha::query()->firstOrNew([
             'batch_uuid' => $data['batch_uuid'],
         ]);
@@ -171,10 +224,11 @@ class CosechaController extends Controller
             }
 
             $registro->save();
-            
-            // Actualizar la placa en el perfil del conductor si se proporcionó
-            if (!empty($data['placa'])) {
+
+            // Actualizar la placa en el perfil del conductor si se proporcionó.
+            if (! empty($data['placa'])) {
                 $conductor = User::find($data['conductor_id']);
+
                 if ($conductor && $conductor->isConductor()) {
                     $conductor->update(['placa' => $data['placa']]);
                 }

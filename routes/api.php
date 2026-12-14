@@ -14,6 +14,10 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middleware('role:bascula')
         ->name('api.cosechas.registrar');
 
+    Route::post('/cosechas/conductor', [CosechaController::class, 'registrarConductorApi'])
+        ->middleware('role:conductor')
+        ->name('api.cosechas.conductor');
+
     Route::patch('/conductores/placa', function (Request $request) {
         $data = $request->validate([
             'placa' => ['required', 'string', 'max:50'],

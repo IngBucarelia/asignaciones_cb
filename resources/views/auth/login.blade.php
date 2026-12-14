@@ -10,7 +10,7 @@
     <link rel="manifest" href="/manifest.json">
     <link rel="icon" href="/icons/icon-192.png" type="image/png">
     <link rel="apple-touch-icon" href="/icons/icon-192.png">
-    <script src="/js/vendor/tailwindcss.js?v=9"></script>
+    <script src="/js/vendor/tailwindcss.js?v=11"></script>
     <style>[x-cloak] { display: none !important; }</style>
 </head>
 <body class="flex min-h-full items-center justify-center bg-gradient-to-br from-green-50 via-slate-50 to-emerald-100 px-4 py-10">
@@ -72,7 +72,7 @@
                 </button>
             </form>
 
-            <div class="mt-5 border-t border-slate-100 pt-5" x-data="pwaInstallApp()">
+            <div class="mt-5 border-t border-slate-100 pt-5" x-data="pwaInstallApp()" x-init="init()">
                 <button type="button" @click="descargar()" :disabled="busy"
                         class="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-green-800 bg-white px-4 py-3 text-sm font-bold text-green-800 shadow-sm transition hover:bg-green-50 focus:outline-none focus:ring-2 focus:ring-green-600/40 disabled:cursor-not-allowed disabled:opacity-60">
                     <span x-text="busy ? 'Descargando...' : textoBoton"></span>
@@ -183,20 +183,22 @@
         }
 
         // Fuerza la descarga de la versión más reciente del service worker.
+        // Se limita con un tiempo máximo para no dejar el botón colgado en
+        // "Descargando..." cuando el navegador no responde.
         async function actualizarServiceWorker() {
             if (!('serviceWorker' in navigator)) {
                 return false;
             }
 
-            let registration = await navigator.serviceWorker.getRegistration();
+            const trabajo = (async function () {
+                let registration = await navigator.serviceWorker.getRegistration();
 
-            if (!registration) {
-                registration = await navigator.serviceWorker.register('/service-worker.js?v=9', { updateViaCache: 'none' });
-            }
+                if (!registration) {
+                    registration = await navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' });
+                }
 
-            let habiaNueva = false;
+                let habiaNueva = false;
 
-            try {
                 await registration.update();
                 habiaNueva = !!(registration.installing || registration.waiting);
 
@@ -210,11 +212,24 @@
                         }, { once: true });
                     });
                 }
-            } catch (error) {
-                // Sin conexión o sin soporte: no bloquear.
-            }
 
-            return habiaNueva;
+                return habiaNueva;
+            })();
+
+            const tiempoMaximo = new Promise(function (resolve) {
+                setTimeout(function () {
+                    resolve('timeout');
+                }, 10000);
+            });
+
+            try {
+                const resultado = await Promise.race([trabajo, tiempoMaximo]);
+
+                return resultado === true;
+            } catch (error) {
+                // Sin conexión, sin soporte o error del navegador: no bloquear.
+                return false;
+            }
         }
 
         // Botón "Descargar app" del login.
@@ -253,40 +268,44 @@
                     this.busy = true;
                     this.mensaje = 'Verificando conexión...';
 
-                    const online = await verificarInternet();
+                    try {
+                        const online = await verificarInternet();
 
-                    if (!online) {
-                        this.busy = false;
-                        this.mensaje = 'Sin conexión a internet. Conéctate e inténtalo de nuevo.';
-                        return;
-                    }
-
-                    const prompt = window.__deferredInstallPrompt;
-                    let instaladaAhora = false;
-
-                    if (prompt) {
-                        this.mensaje = 'Confirma la instalación en el aviso del navegador...';
-
-                        try {
-                            prompt.prompt();
-                            const eleccion = await prompt.userChoice;
-                            window.__deferredInstallPrompt = null;
-                            this.instalable = false;
-                            instaladaAhora = !!(eleccion && eleccion.outcome === 'accepted');
-
-                            if (instaladaAhora) {
-                                this.yaInstalada = true;
-                            }
-                        } catch (error) {
-                            // El navegador no pudo mostrar el instalador: seguimos con la descarga.
+                        if (!online) {
+                            this.mensaje = 'Sin conexión a internet. Conéctate e inténtalo de nuevo.';
+                            return;
                         }
+
+                        const prompt = window.__deferredInstallPrompt;
+                        let instaladaAhora = false;
+
+                        if (prompt) {
+                            this.mensaje = 'Confirma la instalación en el aviso del navegador...';
+
+                            try {
+                                prompt.prompt();
+                                const eleccion = await prompt.userChoice;
+                                window.__deferredInstallPrompt = null;
+                                this.instalable = false;
+                                instaladaAhora = !!(eleccion && eleccion.outcome === 'accepted');
+
+                                if (instaladaAhora) {
+                                    this.yaInstalada = true;
+                                }
+                            } catch (error) {
+                                // El navegador no pudo mostrar el instalador: seguimos con la descarga.
+                            }
+                        }
+
+                        this.mensaje = 'Descargando la versión más reciente...';
+                        const actualizada = await actualizarServiceWorker();
+
+                        this.mensaje = this.mensajeFinal(!!prompt, instaladaAhora, actualizada);
+                    } catch (error) {
+                        this.mensaje = 'No se pudo completar la descarga. Abre el menú del navegador (⋮) y elige "Agregar a pantalla de inicio".';
+                    } finally {
+                        this.busy = false;
                     }
-
-                    this.mensaje = 'Descargando la versión más reciente...';
-                    const actualizada = await actualizarServiceWorker();
-
-                    this.busy = false;
-                    this.mensaje = this.mensajeFinal(!!prompt, instaladaAhora, actualizada);
                 },
 
                 mensajeFinal(promptDisponible, instaladaAhora, actualizada) {
@@ -306,14 +325,14 @@
                         return actualizada ? 'Nueva versión descargada.' : 'Ya tienes la última versión descargada.';
                     }
 
-                    return 'Versión descargada. Para instalar, abre el menú del navegador (⋮) y elige "Agregar a pantalla de inicio".';
+                    return 'Versión descargada. Para instalar: toca el menú ⋮ de Chrome y elige "Instalar aplicación" o "Agregar a pantalla de inicio".';
                 }
             }
         }
 
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {
-                navigator.serviceWorker.register('/service-worker.js?v=9', { updateViaCache: 'none' }).catch(function () {});
+                navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' }).catch(function () {});
             });
         }
     </script>

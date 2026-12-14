@@ -41,7 +41,7 @@
             __campoRegistrar('Promesa rechazada: ' + (razon && razon.message ? razon.message : razon));
         });
     </script>
-    <script src="/js/vendor/tailwindcss.js?v=9"></script>
+    <script src="/js/vendor/tailwindcss.js?v=11"></script>
     <style>[x-cloak] { display: none !important; }</style>
 </head>
 <body class="min-h-full bg-slate-100 text-slate-900 antialiased">
@@ -263,15 +263,28 @@
             'role' => auth()->user()->role,
         ]) }});
 
+        // Clave de encriptación embebida por el servidor para que la escritura
+        // y lectura de tarjetas funcione sin conexión (sin depender de /api).
+        window.__nfcEncryptionKey = @json(config('app.nfc_encryption_key'));
+
+        try {
+            if (window.__nfcEncryptionKey) {
+                localStorage.setItem('nfc_encryption_key', window.__nfcEncryptionKey);
+                sessionStorage.setItem('nfc_encryption_key', window.__nfcEncryptionKey);
+            }
+        } catch (error) {
+            // Almacenamiento no disponible: se ignora.
+        }
+
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', function () {
-                navigator.serviceWorker.register('/service-worker.js?v=9', { updateViaCache: 'none' }).catch(function () {});
+                navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' }).catch(function () {});
             });
         }
     </script>
-    <script src="/js/nfc-service.js?v=9"></script>
-    <script src="/js/nfc-encryption.js?v=9"></script>
-    <script src="/js/offline-sync.js?v=9"></script>
+    <script src="/js/nfc-service.js?v=11"></script>
+    <script src="/js/nfc-encryption.js?v=11"></script>
+    <script src="/js/offline-sync.js?v=11"></script>
     @stack('scripts')
     {{-- Alpine se inserta al final y después de los scripts de la vista para
          garantizar que las funciones x-data ya existan y que no dependa de una

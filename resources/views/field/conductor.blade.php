@@ -3,7 +3,7 @@
 @section('title', 'Etapa 2 · Recolección en campo')
 
 @section('content')
-    <div x-data="conductorApp()" x-init="$dispatch('campo-listo')" class="space-y-4">
+    <div x-data="conductorApp()" x-init="init(); $dispatch('campo-listo')" class="space-y-4">
         <section class="rounded-2xl border border-amber-100 bg-white p-4 shadow-sm">
             <div class="flex items-start justify-between gap-3">
                 <div>
@@ -21,6 +21,7 @@
         </section>
 
         <div x-show="exito" x-cloak class="rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-semibold text-green-800" x-text="exito"></div>
+        <div x-show="panelEstado" x-cloak class="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs font-semibold text-sky-800" x-text="panelEstado"></div>
         <div x-show="error" x-cloak class="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800" x-text="error"></div>
 
         {{-- PASO 1: escanear tarjeta en Estado 1 --}}
@@ -131,6 +132,27 @@
             </button>
         </section>
 
+        {{-- Cola local del conductor --}}
+        <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div class="flex items-center justify-between gap-3">
+                <div>
+                    <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-400">Sincronización con el panel</p>
+                    <p class="mt-1 text-sm font-bold text-slate-900">
+                        Cola local:
+                        <span x-text="pendientes"></span>
+                        pendiente(s)
+                    </p>
+                    <p class="mt-1 text-xs text-slate-500">Se reintenta al recuperar conexión y cada 60 segundos.</p>
+                </div>
+                <button type="button" @click="sincronizar()" :disabled="sincronizando || pendientes === 0"
+                        class="shrink-0 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40">
+                    <span x-show="!sincronizando">Enviar cola</span>
+                    <span x-show="sincronizando" x-cloak>Enviando...</span>
+                </button>
+            </div>
+            <p x-show="syncMessage" x-cloak class="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600" x-text="syncMessage"></p>
+        </section>
+
         {{-- Modal de escritura NFC --}}
         <div x-show="modalEscritura" x-cloak
              class="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 p-4 sm:items-center">
@@ -142,7 +164,7 @@
                 </p>
 
                 <div class="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-center text-xs font-semibold text-slate-500">
-                    Contenido: <span x-text="bytesPayload"></span> bytes
+                    Contenido cifrado: <span x-text="bytesPayload"></span> bytes
                 </div>
                 <p x-show="bytesPayload > 480" class="mt-2 text-center text-xs font-semibold text-amber-700">
                     Contenido mayor a 480 bytes: use una tarjeta NTAG216.
@@ -180,7 +202,80 @@
                 modalEscritura: false,
                 escribiendo: false,
                 payloadPendiente: '',
+                panelPayload: null,
                 bytesPayload: 0,
+                iniciado: false,
+                pendientes: 0,
+                sincronizando: false,
+                syncMessage: '',
+                panelEstado: '',
+
+                async init() {
+                    if (this.iniciado) {
+                        return;
+                    }
+
+                    this.iniciado = true;
+
+                    await this.refrescarPendientes();
+
+                    window.addEventListener('offline-sync:finished', (event) => {
+                        const detail = event.detail || {};
+
+                        this.pendientes = typeof detail.pending === 'number'
+                            ? detail.pending
+                            : this.pendientes;
+
+                        if (detail.authFailed) {
+                            this.syncMessage = 'La sesión expiró. Cierre sesión, vuelva a entrar y use "Enviar cola".';
+                        } else if (detail.synced > 0) {
+                            this.panelEstado = 'Se enviaron ' + detail.synced + ' registro(s) al panel administrativo.';
+                            this.syncMessage = 'Cola enviada al panel.';
+                        } else if (detail.failed > 0) {
+                            this.syncMessage = detail.failed + ' registro(s) no se pudieron enviar; se reintentará automáticamente.';
+                        }
+
+                        this.refrescarPendientes();
+                    });
+                },
+
+                async refrescarPendientes() {
+                    try {
+                        this.pendientes = await window.OfflineSync.countForRole('conductor');
+                    } catch (error) {
+                        this.pendientes = 0;
+                    }
+                },
+
+                async sincronizar() {
+                    this.sincronizando = true;
+                    this.syncMessage = '';
+
+                    try {
+                        const result = await window.OfflineSync.sync();
+                        this.pendientes = result.pending || 0;
+
+                        if (result.offline) {
+                            this.syncMessage = 'Sin conexión. La cola se mantiene en este dispositivo.';
+                        } else if (result.busy) {
+                            this.syncMessage = 'Ya hay una sincronización en curso. Espere un momento.';
+                        } else if (result.authFailed) {
+                            this.syncMessage = 'La sesión expiró. Cierre sesión, vuelva a entrar y use "Enviar cola".';
+                        } else if (result.synced > 0) {
+                            this.panelEstado = 'Se enviaron ' + result.synced + ' registro(s) al panel administrativo.';
+                            this.syncMessage = 'Cola enviada al panel.'
+                                + (result.failed > 0 ? ' ' + result.failed + ' quedaron pendientes.' : '');
+                        } else if (result.failed > 0) {
+                            this.syncMessage = 'No se pudieron enviar ' + result.failed + ' registro(s). Verifique la sesión y la conexión.';
+                        } else {
+                            this.syncMessage = 'No había registros pendientes para enviar.';
+                        }
+                    } catch (error) {
+                        this.syncMessage = 'No se pudo enviar la cola: ' + (error.message || 'error desconocido');
+                    } finally {
+                        this.sincronizando = false;
+                    }
+                },
 
                 async escanear() {
                     this.error = '';
@@ -211,6 +306,7 @@
                 async prepararGuardado() {
                     this.error = '';
                     this.exito = '';
+                    this.panelEstado = '';
 
                     if (!this.tarjetaValidada || !this.datos) {
                         this.error = 'Primero debe escanear una tarjeta con datos del supervisor.';
@@ -237,39 +333,34 @@
                         return;
                     }
 
-                    // Guardar la placa en la base de datos
-                    try {
-                        const response = await fetch('/api/conductores/placa', {
-                            method: 'PATCH',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'Accept': 'application/json',
-                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
-                            },
-                            body: JSON.stringify({ placa: placaValue }),
-                        });
+                    const fechaHoraConductor = window.NfcService.formatLocalDateTime(new Date());
 
-                        const result = await response.json();
-
-                        if (!response.ok || !result.ok) {
-                            this.error = result.message || 'No se pudo guardar la placa en la base de datos.';
-                            return;
-                        }
-                    } catch (err) {
-                        this.error = 'Error al conectar con el servidor para guardar la placa.';
-                        console.error(err);
-                        return;
-                    }
+                    // Datos para el panel administrativo. Se envían (o se
+                    // encolan) al escribir la tarjeta, igual que en la etapa
+                    // del supervisor. No bloquean el guardado NFC.
+                    this.panelPayload = {
+                        batch_uuid: this.datos.batch_uuid,
+                        supervisor_id: this.datos.supervisor_id,
+                        numero_cuadrilla: this.datos.numero_cuadrilla,
+                        numero_lote: this.datos.numero_lote,
+                        fecha_hora_supervisor: this.datos.fecha_hora_supervisor,
+                        cedulas_cortadores: this.datos.cedulas_cortadores,
+                        conductor_id: this.conductorId,
+                        numero_racimos: racimos,
+                        peso: peso,
+                        placa: placaValue,
+                        fecha_hora_conductor: fechaHoraConductor,
+                    };
 
                     const payload = window.NfcService.buildState2(this.datos, {
                         conductorId: this.conductorId,
                         numeroRacimos: racimos,
                         peso: peso.toFixed(2),
                         placa: placaValue,
-                        fechaHoraConductor: window.NfcService.formatLocalDateTime(new Date()),
+                        fechaHoraConductor: fechaHoraConductor,
                     });
 
-                    this.bytesPayload = window.NfcService.byteLength(payload);
+                    this.bytesPayload = window.NfcService.estimateEncryptedByteLength(payload);
 
                     if (this.bytesPayload > 880) {
                         this.error = 'El contenido (' + this.bytesPayload + ' bytes) excede la capacidad de una tarjeta NTAG216.';
@@ -310,6 +401,8 @@
                         // poder limpiarla y reutilizarla).
                         await window.nfcService.write(payloadFinal);
 
+                        const panelPayload = this.panelPayload;
+
                         this.modalEscritura = false;
                         this.tarjetaValidada = false;
                         this.datos = null;
@@ -317,8 +410,15 @@
                         this.peso = '';
                         this.placa = '';
                         this.payloadPendiente = '';
+                        this.panelPayload = null;
                         this.bytesPayload = 0;
                         this.exito = 'Información guardada en la tarjeta correctamente (encriptada y protegida).';
+
+                        // Sincronizar con el panel. No bloquea: si no hay
+                        // conexión el registro queda en la cola local.
+                        if (panelPayload) {
+                            await this.sincronizarPanel(panelPayload);
+                        }
 
                         window.setTimeout(() => {
                             this.exito = '';
@@ -333,15 +433,84 @@
                     }
                 },
 
+                // Envía el registro al panel administrativo. Si no hay
+                // conexión, token o el servidor falla, se guarda en la cola
+                // local (IndexedDB) para reintentar sin bloquear el trabajo.
+                async sincronizarPanel(payload) {
+                    if (!payload || !window.OfflineSync) {
+                        this.panelEstado = 'El panel se actualizará cuando báscula procese la tarjeta.';
+                        return;
+                    }
+
+                    const token = window.localStorage.getItem('nfc_api_token');
+                    let motivoCola = 'Registro en cola; se enviará al panel cuando haya conexión.';
+
+                    if (!token) {
+                        motivoCola = 'No hay token de sesión. El registro quedó en cola; vuelva a iniciar sesión y use "Enviar cola".';
+                    } else if (navigator.onLine) {
+                        const headers = {
+                            'Content-Type': 'application/json',
+                            Accept: 'application/json',
+                            Authorization: 'Bearer ' + token,
+                        };
+                        const controller = new AbortController();
+                        const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+
+                        try {
+                            const response = await fetch(
+                                window.OfflineSync.apiUrl('/api/cosechas/conductor'),
+                                {
+                                    method: 'POST',
+                                    headers: headers,
+                                    body: JSON.stringify(payload),
+                                    signal: controller.signal,
+                                }
+                            );
+
+                            if (response.ok) {
+                                this.panelEstado = 'Registro visible en el panel administrativo.';
+                                await this.refrescarPendientes();
+                                return;
+                            }
+
+                            if (response.status === 401) {
+                                motivoCola = 'La sesión expiró. El registro quedó en cola; vuelva a iniciar sesión y use "Enviar cola".';
+                            } else if (response.status === 403 || response.status === 422) {
+                                this.panelEstado = 'La tarjeta quedó guardada. El panel se actualizará al procesar en báscula.';
+                                return;
+                            }
+                        } catch (error) {
+                            // Error de red o tiempo de espera: se encola.
+                        } finally {
+                            window.clearTimeout(timeoutId);
+                        }
+                    }
+
+                    try {
+                        await window.OfflineSync.enqueue(Object.assign({}, payload, {
+                            endpoint: '/api/cosechas/conductor',
+                            sync_role: 'conductor',
+                        }));
+                        this.panelEstado = motivoCola;
+                        await this.refrescarPendientes();
+                    } catch (error) {
+                        // La tarjeta es la fuente principal; no se bloquea al
+                        // conductor si IndexedDB no está disponible.
+                        this.panelEstado = 'La tarjeta quedó guardada. El panel se actualizará al procesar en báscula.';
+                    }
+                },
+
                 cancelar() {
                     this.error = '';
                     this.exito = '';
+                    this.panelEstado = '';
                     this.tarjetaValidada = false;
                     this.datos = null;
                     this.numeroRacimos = '';
                     this.peso = '';
                     this.placa = '';
                     this.payloadPendiente = '';
+                    this.panelPayload = null;
                     this.bytesPayload = 0;
                 },
             };

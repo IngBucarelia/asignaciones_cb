@@ -17,32 +17,63 @@
         }
 
         /**
-         * Obtiene la clave maestra del servidor (se cachea en sessionStorage).
+         * Obtiene la clave maestra y la mantiene en memoria.
+         *
+         * Si la resolución falla, el error no queda cacheado: el siguiente
+         * intento vuelve a resolver la clave (clave embebida, caché local o,
+         * como último recurso, el servidor).
          */
         async getMasterKey() {
             if (this.cachedKey) {
                 return this.cachedKey;
             }
 
-            if (this.keyPromise) {
-                return this.keyPromise;
+            if (!this.keyPromise) {
+                this.keyPromise = this._resolveMasterKey();
             }
 
-            this.keyPromise = this._fetchAndCacheKey();
-            this.cachedKey = await this.keyPromise;
-            this.keyPromise = null;
+            return this.keyPromise;
+        }
 
-            return this.cachedKey;
+        async _resolveMasterKey() {
+            try {
+                const key = await this._fetchAndCacheKey();
+                this.cachedKey = key;
+
+                return key;
+            } finally {
+                this.keyPromise = null;
+            }
         }
 
         /**
-         * Obtiene la clave del servidor y la convierte a CryptoKey.
+         * Obtiene la clave maestra y la convierte a CryptoKey.
+         *
+         * Orden de prioridad (permite trabajar sin conexión):
+         *  1) Clave embebida por el servidor en la propia página.
+         *  2) Clave guardada previamente en el dispositivo (localStorage).
+         *  3) Petición al servidor como último recurso (con tiempo límite).
          */
         async _fetchAndCacheKey() {
-            const cached = sessionStorage.getItem('nfc_encryption_key');
+            if (global.__nfcEncryptionKey) {
+                this._cacheKey(global.__nfcEncryptionKey);
+
+                return this._importKey(global.__nfcEncryptionKey);
+            }
+
+            const cached = localStorage.getItem('nfc_encryption_key')
+                || sessionStorage.getItem('nfc_encryption_key');
+
             if (cached) {
+                this._cacheKey(cached);
+
                 return this._importKey(cached);
             }
+
+            // Último recurso: pedirla al servidor. El tiempo límite evita que
+            // la interfaz se quede colgada esperando la respuesta.
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 8000);
 
             try {
                 const response = await fetch('/api/nfc/encryption-key', {
@@ -50,21 +81,44 @@
                         'Accept': 'application/json',
                         'Authorization': 'Bearer ' + (localStorage.getItem('nfc_api_token') || ''),
                     },
+                    signal: controller.signal,
                 });
 
                 if (!response.ok) {
-                    throw new Error('No se pudo obtener la clave de encriptación');
+                    throw new Error('No se pudo obtener la clave de encriptación (HTTP ' + response.status + ')');
                 }
 
                 const data = await response.json();
-                const keyHex = data.key;
 
-                sessionStorage.setItem('nfc_encryption_key', keyHex);
+                if (!data || !data.key) {
+                    throw new Error('La respuesta del servidor no incluye la clave');
+                }
 
-                return this._importKey(keyHex);
+                this._cacheKey(data.key);
+
+                return this._importKey(data.key);
             } catch (error) {
                 console.error('Error al obtener clave de encriptación:', error);
-                throw new Error('No se pudo obtener la clave de encriptación del servidor');
+                throw new Error('No se pudo obtener la clave de encriptación. Verifique su conexión o vuelva a iniciar sesión.');
+            } finally {
+                clearTimeout(timeoutId);
+            }
+        }
+
+        /**
+         * Guarda la clave en el dispositivo para reutilizarla sin conexión.
+         */
+        _cacheKey(keyHex) {
+            try {
+                localStorage.setItem('nfc_encryption_key', keyHex);
+            } catch (error) {
+                // Almacenamiento no disponible: se ignora.
+            }
+
+            try {
+                sessionStorage.setItem('nfc_encryption_key', keyHex);
+            } catch (error) {
+                // Almacenamiento no disponible: se ignora.
             }
         }
 
