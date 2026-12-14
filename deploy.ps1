@@ -47,7 +47,7 @@ $ErrorActionPreference = 'Stop'
 $SshHost = 'bucarelia.com.co'
 $SshPort = '2255'
 $SshUser = 'bucareli'
-$RemotePath = '/home2/bucareli/asignaciones.bucarelia.com.co'
+$RemotePath = '/home2/bucareli/public_html/asignaciones.bucarelia.com.co'
 $RemoteTarget = "$SshUser@$SshHost"
 
 function Invoke-Checked {
