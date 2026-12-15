@@ -17,16 +17,21 @@ class CosechaController extends Controller
      */
     public function index(Request $request): View
     {
-        $porPagina = (int) $request->input('por_pagina', 30);
+        $porPagina = (int) $request->input('por_pagina', 100);
 
-        if (! in_array($porPagina, [15, 30, 50, 100], true)) {
-            $porPagina = 30;
+        if (! in_array($porPagina, [15, 30, 50, 100, 200], true)) {
+            $porPagina = 100;
         }
 
+        // Orden pensado para copiar: primero la placa (un carro junto),
+        // luego la hora en que se creó cada tarjeta. Así las ~30 tarjetas
+        // de un carro quedan seguidas y en el orden en que se leen.
         $registros = $this->filteredQuery($request)
-            ->with(['supervisor:id,name', 'conductor:id,name'])
-            ->orderByRaw('COALESCE(fecha_hora_conductor, fecha_hora_supervisor) DESC')
-            ->orderByDesc('id')
+            ->with(['supervisor:id,name', 'conductor:id,name,placa'])
+            ->orderByRaw("CASE WHEN placa IS NULL OR TRIM(placa) = '' THEN 1 ELSE 0 END")
+            ->orderByRaw('UPPER(TRIM(placa))')
+            ->orderBy('fecha_hora_supervisor')
+            ->orderBy('id')
             ->paginate($porPagina)
             ->withQueryString();
 
@@ -53,6 +58,21 @@ class CosechaController extends Controller
             ->orderByDesc('total_registros')
             ->get();
 
+        // Resumen por placa (carro) de todos los registros filtrados:
+        // es la unidad que se copia al otro sistema.
+        $resumenPlacas = $this->filteredQuery($request)
+            ->selectRaw("NULLIF(UPPER(TRIM(placa)), '') as placa")
+            ->selectRaw('COUNT(*) as total_registros')
+            ->selectRaw('COALESCE(SUM(CASE WHEN fecha_hora_conductor IS NULL THEN 1 ELSE 0 END), 0) as pendientes_total')
+            ->selectRaw('COALESCE(SUM(CASE WHEN fecha_hora_conductor IS NOT NULL THEN 1 ELSE 0 END), 0) as completados_total')
+            ->selectRaw('COALESCE(SUM(numero_racimos), 0) as racimos_total')
+            ->selectRaw('COALESCE(SUM(numero_timbos), 0) as timbos_total')
+            ->selectRaw('COALESCE(SUM(peso), 0) as peso_total')
+            ->groupByRaw("NULLIF(UPPER(TRIM(placa)), '')")
+            ->orderByRaw("CASE WHEN NULLIF(UPPER(TRIM(placa)), '') IS NULL THEN 1 ELSE 0 END")
+            ->orderBy('placa')
+            ->get();
+
         $nombresSupervisores = User::query()
             ->whereIn('id', $resumenSupervisores->pluck('supervisor_id'))
             ->pluck('name', 'id');
@@ -65,7 +85,7 @@ class CosechaController extends Controller
         $conductores = User::query()
             ->where('role', User::ROLE_CONDUCTOR)
             ->orderBy('name')
-            ->get(['id', 'name']);
+            ->get(['id', 'name', 'placa']);
 
         return view('admin.index', compact(
             'registros',
@@ -73,6 +93,7 @@ class CosechaController extends Controller
             'supervisores',
             'conductores',
             'resumenSupervisores',
+            'resumenPlacas',
             'nombresSupervisores',
             'porPagina'
         ));
@@ -275,6 +296,10 @@ class CosechaController extends Controller
             ->when(
                 $request->filled('numero_lote'),
                 fn (Builder $query) => $query->where('numero_lote', 'like', '%'.$request->input('numero_lote').'%')
+            )
+            ->when(
+                $request->filled('placa'),
+                fn (Builder $query) => $query->where('placa', 'like', '%'.trim((string) $request->input('placa')).'%')
             )
             ->when(
                 $request->filled('numero_cuadrilla'),

@@ -1,116 +1,102 @@
 @extends('layouts.app')
-
 @section('title', 'Registros de cosecha · Asignaciones')
-
 @section('content')
     <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-            <p class="text-[10px] font-bold uppercase tracking-[0.24em] text-green-700">Consolidado</p>
-            <h1 class="text-2xl font-black tracking-tight text-slate-900">Registros de cosecha</h1>
-            <p class="mt-1 text-sm text-slate-500">
-                Consulta los registros enviados por supervisores y los completados en báscula.
-            </p>
+            <p class="text-[10px] font-bold uppercase tracking-[0.24em] text-green-700">Consolidado para copiar</p>
+            <h1 class="text-2xl font-black tracking-tight text-slate-900">Registros por carro (placa)</h1>
+            <p class="mt-1 text-sm text-slate-500">Cada carro lleva ~30 tarjetas NFC. Aquí van juntas, en orden, listas para copiar y pegar en el otro sistema.</p>
         </div>
-
         @if (auth()->user()->isAdmin())
-            <a href="{{ route('admin.usuarios.index') }}"
-               class="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800">
-                Gestionar usuarios
-            </a>
+            <a href="{{ route('admin.usuarios.index') }}" class="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800">Gestionar usuarios</a>
         @endif
     </div>
 
+    {{-- Guía rápida --}}
+    <div class="mb-6 grid gap-3 md:grid-cols-3">
+        <div class="flex gap-3 rounded-2xl border border-green-200 bg-green-50 p-4">
+            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green-700 text-sm font-black text-white">1</span>
+            <p class="text-xs leading-relaxed text-green-950"><strong class="block text-sm">Busca la placa del carro</strong>Usa el filtro «Placa» o las tarjetas de resumen de abajo.</p>
+        </div>
+        <div class="flex gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-900 text-sm font-black text-white">2</span>
+            <p class="text-xs leading-relaxed text-slate-600"><strong class="block text-sm text-slate-900">Lee las tarjetas en orden #1, #2, #3…</strong>La numeración de la izquierda es el orden en que van pegadas las tarjetas de ese carro.</p>
+        </div>
+        <div class="flex gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-900 text-sm font-black text-white">3</span>
+            <p class="text-xs leading-relaxed text-slate-600"><strong class="block text-sm text-slate-900">Copia TODO el carro con 1 clic</strong>Usa el botón verde del carro y pega (Ctrl+V) en el otro sistema. No copies arrastrando el mouse: se puede saltar una fila.</p>
+        </div>
+    </div>
+
     {{-- Filtros --}}
-    <form method="GET" action="{{ route('admin.index') }}"
-          class="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <form method="GET" action="{{ route('admin.index') }}" class="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-                <label for="fecha_desde" class="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Desde</label>
-                <input id="fecha_desde" name="fecha_desde" type="date" value="{{ request('fecha_desde') }}"
-                       class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
+                <label for="placa" class="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">🚛 Placa del carro</label>
+                <input id="placa" name="placa" type="text" value="{{ request('placa') }}" placeholder="Ej: ABC123" class="w-full rounded-xl border-2 border-green-700 bg-green-50 px-3 py-2.5 text-sm font-bold uppercase outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
             </div>
-
+            <div>
+                <label for="fecha_desde" class="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Desde</label>
+                <input id="fecha_desde" name="fecha_desde" type="date" value="{{ request('fecha_desde') }}" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
+            </div>
             <div>
                 <label for="fecha_hasta" class="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Hasta</label>
-                <input id="fecha_hasta" name="fecha_hasta" type="date" value="{{ request('fecha_hasta') }}"
-                       class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
+                <input id="fecha_hasta" name="fecha_hasta" type="date" value="{{ request('fecha_hasta') }}" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
             </div>
-
             <div>
                 <label for="numero_lote" class="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Lote</label>
-                <input id="numero_lote" name="numero_lote" type="text" value="{{ request('numero_lote') }}" placeholder="Todos"
-                       class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
+                <input id="numero_lote" name="numero_lote" type="text" value="{{ request('numero_lote') }}" placeholder="Todos" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
             </div>
-
             <div>
                 <label for="numero_cuadrilla" class="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Cuadrilla</label>
-                <input id="numero_cuadrilla" name="numero_cuadrilla" type="text" value="{{ request('numero_cuadrilla') }}" placeholder="Todas"
-                       class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
+                <input id="numero_cuadrilla" name="numero_cuadrilla" type="text" value="{{ request('numero_cuadrilla') }}" placeholder="Todas" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
             </div>
-
             <div>
                 <label for="estado" class="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Estado</label>
-                <select id="estado" name="estado"
-                        class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
+                <select id="estado" name="estado" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
                     <option value="">Todos</option>
                     <option value="pendiente" @selected(request('estado') === 'pendiente')>Pendiente de báscula</option>
                     <option value="completado" @selected(request('estado') === 'completado')>Completado</option>
                 </select>
             </div>
-
             <div>
                 <label for="supervisor_id" class="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Supervisor</label>
-                <select id="supervisor_id" name="supervisor_id"
-                        class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
+                <select id="supervisor_id" name="supervisor_id" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
                     <option value="">Todos</option>
                     @foreach ($supervisores as $supervisor)
-                        <option value="{{ $supervisor->id }}" @selected((string) request('supervisor_id') === (string) $supervisor->id)>
-                            {{ $supervisor->name }}
-                        </option>
+                        <option value="{{ $supervisor->id }}" @selected((string) request('supervisor_id') === (string) $supervisor->id)>{{ $supervisor->name }}</option>
                     @endforeach
                 </select>
             </div>
-
             <div>
                 <label for="conductor_id" class="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Conductor</label>
-                <select id="conductor_id" name="conductor_id"
-                        class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
+                <select id="conductor_id" name="conductor_id" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
                     <option value="">Todos</option>
                     @foreach ($conductores as $conductor)
-                        <option value="{{ $conductor->id }}" @selected((string) request('conductor_id') === (string) $conductor->id)>
-                            {{ $conductor->name }}
-                        </option>
+                        <option value="{{ $conductor->id }}" @selected((string) request('conductor_id') === (string) $conductor->id)>{{ $conductor->name }}@if ($conductor->placa) — {{ $conductor->placa }}@endif</option>
                     @endforeach
                 </select>
             </div>
-
             <div>
-                <label for="por_pagina" class="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Registros por página</label>
-                <select id="por_pagina" name="por_pagina"
-                        class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
-                    @foreach ([15, 30, 50, 100] as $opcion)
-                        <option value="{{ $opcion }}" @selected((int) $porPagina === $opcion)>{{ $opcion }}</option>
+                <label for="por_pagina" class="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-500">Tarjetas por página</label>
+                <select id="por_pagina" name="por_pagina" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
+                    @foreach ([30, 50, 100, 200] as $opcion)
+                        <option value="{{ $opcion }}" @selected((int) $porPagina === $opcion)>{{ $opcion }}@if ($opcion === 100) (recomendado: carro completo)@endif</option>
                     @endforeach
                 </select>
+                <p class="mt-1 text-[11px] text-slate-400">Un carro ≈ 30 tarjetas. Con 100 ves varios carros completos sin partirlos entre páginas.</p>
             </div>
         </div>
-
         <div class="mt-4 flex flex-wrap items-center gap-2">
-            <button type="submit"
-                    class="rounded-xl bg-green-800 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-green-900">
-                Filtrar
-            </button>
-            <a href="{{ route('admin.index') }}"
-               class="rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">
-                Limpiar filtros
-            </a>
+            <button type="submit" class="rounded-xl bg-green-800 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-green-900">Filtrar</button>
+            <a href="{{ route('admin.index') }}" class="rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50">Limpiar filtros</a>
         </div>
     </form>
 
     {{-- Totales --}}
     <div class="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
         <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Registros</p>
+            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tarjetas (registros)</p>
             <p class="mt-1 text-2xl font-black text-slate-900">{{ number_format((int) ($totales->total_registros ?? 0), 0, ',', '.') }}</p>
             <p class="mt-0.5 text-xs text-slate-400">{{ $registros->total() }} encontrados · página {{ $registros->currentPage() }} de {{ $registros->lastPage() }}</p>
         </div>
@@ -138,285 +124,183 @@
         </div>
     </div>
 
-    {{-- Resumen agrupado por supervisor --}}
-    @if ($resumenSupervisores->isNotEmpty())
+    {{-- Resumen por carro (placa) --}}
+    @if (!empty($resumenPlacas) && $resumenPlacas->isNotEmpty())
         <div class="mb-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div class="flex flex-wrap items-end justify-between gap-2">
-                <div>
-                    <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-green-700">Resumen</p>
-                    <h2 class="text-lg font-black text-slate-900">Registros agrupados por supervisor</h2>
-                    <p class="mt-1 text-xs text-slate-500">
-                        Totales de todos los filtros activos. Un supervisor puede tener muchas asignaciones en el mismo día.
-                    </p>
-                </div>
-                <p class="text-xs text-slate-400">Mostrando {{ $registros->count() }} de {{ $registros->total() }} en esta página</p>
-            </div>
-
-            <div class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                @foreach ($resumenSupervisores as $grupo)
-                    <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                        <p class="text-sm font-black text-slate-900">{{ $nombresSupervisores[$grupo->supervisor_id] ?? 'Supervisor N/D' }}</p>
-                        <p class="mt-1 text-xs text-slate-500">
-                            {{ number_format((int) $grupo->total_registros, 0, ',', '.') }} asignación(es)
+            <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-green-700">Ir directo a un carro</p>
+            <h2 class="text-lg font-black text-slate-900">Carros en estos filtros</h2>
+            <p class="mt-1 text-xs text-slate-500">Toca un carro para ver solo sus tarjetas, completas y en orden. Los totales son de todos los filtros, no solo de esta página.</p>
+            <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                @foreach ($resumenPlacas as $grupoPlaca)
+                    @php $placaResumen = strtoupper(trim((string) ($grupoPlaca->placa ?? ''))); $sinPlaca = $placaResumen === ''; @endphp
+                    <a href="{{ $sinPlaca ? '#sin-placa' : route('admin.index', array_merge(request()->query(), ['placa' => $placaResumen, 'por_pagina' => 100, 'page' => 1])) }}"
+                       class="rounded-xl border {{ $sinPlaca ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-slate-50 hover:border-green-600' }} p-4 transition">
+                        <p class="flex items-center justify-between gap-2">
+                            <span class="rounded-md border-2 {{ $sinPlaca ? 'border-amber-600 text-amber-800' : 'border-slate-900 text-slate-900' }} bg-white px-2.5 py-1 font-mono text-base font-black tracking-widest">{{ $sinPlaca ? 'SIN PLACA' : $placaResumen }}</span>
+                            <span class="text-xs font-bold text-slate-500">{{ number_format((int) $grupoPlaca->total_registros, 0, ',', '.') }} tarjetas</span>
                         </p>
-
-                        <div class="mt-3 flex flex-wrap gap-1.5 text-[10px] font-bold uppercase tracking-wider">
-                            <span class="rounded-full bg-amber-100 px-2.5 py-1 text-amber-800 ring-1 ring-amber-200">
-                                Pendientes {{ number_format((int) $grupo->pendientes_total, 0, ',', '.') }}
-                            </span>
-                            <span class="rounded-full bg-green-100 px-2.5 py-1 text-green-800 ring-1 ring-green-200">
-                                Completados {{ number_format((int) $grupo->completados_total, 0, ',', '.') }}
-                            </span>
+                        <p class="mt-2 text-xs text-slate-500">{{ number_format((int) $grupoPlaca->completados_total, 0, ',', '.') }} completadas · {{ number_format((int) $grupoPlaca->pendientes_total, 0, ',', '.') }} pendientes</p>
+                        <div class="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
+                            <div class="rounded-lg bg-white px-2 py-2 ring-1 ring-slate-200"><p class="text-[9px] font-bold uppercase text-slate-400">Racimos</p><p class="font-black">{{ number_format((int) $grupoPlaca->racimos_total, 0, ',', '.') }}</p></div>
+                            <div class="rounded-lg bg-white px-2 py-2 ring-1 ring-slate-200"><p class="text-[9px] font-bold uppercase text-slate-400">Timbos</p><p class="font-black">{{ number_format((int) $grupoPlaca->timbos_total, 0, ',', '.') }}</p></div>
+                            <div class="rounded-lg bg-white px-2 py-2 ring-1 ring-slate-200"><p class="text-[9px] font-bold uppercase text-slate-400">Peso kg</p><p class="font-black">{{ number_format((float) $grupoPlaca->peso_total, 2, ',', '.') }}</p></div>
                         </div>
-
-                        <div class="mt-3 grid grid-cols-3 gap-2 text-xs">
-                            <div class="rounded-lg bg-white px-2.5 py-2 ring-1 ring-slate-200">
-                                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Racimos</p>
-                                <p class="mt-0.5 font-black text-slate-900">{{ number_format((int) $grupo->racimos_total, 0, ',', '.') }}</p>
-                            </div>
-                            <div class="rounded-lg bg-white px-2.5 py-2 ring-1 ring-slate-200">
-                                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Timbos</p>
-                                <p class="mt-0.5 font-black text-slate-900">{{ number_format((int) $grupo->timbos_total, 0, ',', '.') }}</p>
-                            </div>
-                            <div class="rounded-lg bg-white px-2.5 py-2 ring-1 ring-slate-200">
-                                <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Peso (kg)</p>
-                                <p class="mt-0.5 font-black text-slate-900">{{ number_format((float) $grupo->peso_total, 2, ',', '.') }}</p>
-                            </div>
-                        </div>
-
-                        @php
-                            $filtrosSupervisor = request()->query();
-                            unset($filtrosSupervisor['estado'], $filtrosSupervisor['page']);
-                        @endphp
-                        <a href="{{ route('admin.index', array_merge($filtrosSupervisor, ['supervisor_id' => $grupo->supervisor_id, 'por_pagina' => 100])) }}"
-                           class="mt-3 inline-flex w-full items-center justify-center rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white transition hover:bg-slate-800">
-                            Ver sus registros
-                        </a>
-                    </div>
+                        <p class="mt-3 text-xs font-bold {{ $sinPlaca ? 'text-amber-800' : 'text-green-800' }}">{{ $sinPlaca ? 'Ver pendientes sin carro →' : 'Ver y copiar este carro →' }}</p>
+                    </a>
                 @endforeach
             </div>
         </div>
     @endif
 
-    {{-- Tabla --}}
-    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div class="overflow-x-auto">
-            <table class="min-w-full text-left text-sm">
-                <thead class="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                    <tr>
-                        <th class="whitespace-nowrap px-4 py-3">Fecha supervisor</th>
-                        <th class="whitespace-nowrap px-4 py-3">Estado</th>
-                        <th class="whitespace-nowrap px-4 py-3">Lote / Cuadrilla</th>
-                        <th class="whitespace-nowrap px-4 py-3">Supervisor</th>
-                        <th class="whitespace-nowrap px-4 py-3">Conductor</th>
-                        <th class="whitespace-nowrap px-4 py-3">Tipo</th>
-                        <th class="whitespace-nowrap px-4 py-3 text-right">Racimos</th>
-                        <th class="whitespace-nowrap px-4 py-3 text-right">Timbos</th>
-                        <th class="whitespace-nowrap px-4 py-3 text-right">Peso (kg)</th>
-                        <th class="whitespace-nowrap px-4 py-3 text-center">Cortadores</th>
-                        <th class="whitespace-nowrap px-4 py-3 text-right">Detalle</th>
-                    </tr>
-                </thead>
+    {{-- Carros: tarjetas agrupadas por placa, en orden de lectura --}}
+    @php
+        $placaDe = fn ($r) => strtoupper(trim((string) ($r->placa ?: optional($r->conductor)->placa ?: ''))) ?: null;
+        $gruposPagina = $registros->getCollection()
+            ->sort(fn ($a, $b) => (($a->fecha_hora_supervisor <=> $b->fecha_hora_supervisor) ?: ($a->id <=> $b->id)))
+            ->groupBy(fn ($r) => ($placaDe($r) ?? 'SIN-PLACA').'|'.(optional($r->fecha_hora_supervisor)->format('Y-m-d') ?? 'sin-fecha'));
+    @endphp
 
-                @php
-                    $gruposPagina = $registros->getCollection()->groupBy(function ($registro) {
-                        return $registro->supervisor_id.'|'.(optional($registro->fecha_hora_supervisor)->format('Y-m-d') ?? 'sin-fecha');
-                    });
-                @endphp
+    @php $sinPlacaAnchorDado = false; @endphp
+    @forelse ($gruposPagina as $claveGrupo => $grupo)
+        @php
+            [$placaGrupo, $fechaGrupoIso] = array_pad(explode('|', $claveGrupo, 2), 2, 'sin-fecha');
+            $sinPlacaGrupo = $placaGrupo === 'SIN-PLACA';
+            $items = $grupo->values()->sort(fn ($a, $b) => (($a->fecha_hora_supervisor <=> $b->fecha_hora_supervisor) ?: ($a->id <=> $b->id)));
+            $fechaGrupo = \Carbon\Carbon::parse($fechaGrupoIso === 'sin-fecha' ? '2000-01-01' : $fechaGrupoIso)->format('d/m/Y');
+            $conductoresGrupo = $items->map(fn ($i) => $i->conductor?->name)->filter()->unique()->implode(', ');
+            $supervisoresGrupo = $items->map(fn ($i) => $i->supervisor?->name)->filter()->unique()->implode(', ');
+            $anchorGrupo = $sinPlacaGrupo
+                ? ($sinPlacaAnchorDado ? 'sin-placa-'.$fechaGrupoIso : 'sin-placa')
+                : 'placa-'.preg_replace('/[^A-Za-z0-9]+/', '-', $placaGrupo).'-'.$fechaGrupoIso;
+            if ($sinPlacaGrupo) { $sinPlacaAnchorDado = true; }
+        @endphp
 
-                @forelse ($gruposPagina as $grupo)
-                    @php
-                        $primero = $grupo->first();
-                        $fechaGrupo = optional($primero->fecha_hora_supervisor)->format('d/m/Y') ?? 'Sin fecha';
-                        $pendientesGrupo = $grupo->whereNull('fecha_hora_conductor')->count();
-                        $completadosGrupo = $grupo->whereNotNull('fecha_hora_conductor')->count();
-                        $racimosGrupo = $grupo->sum(fn ($item) => (int) ($item->numero_racimos ?? 0));
-                        $timbosGrupo = $grupo->sum(fn ($item) => (int) ($item->numero_timbos ?? 0));
-                        $pesoGrupo = $grupo->sum(fn ($item) => (float) ($item->peso ?? 0));
-                    @endphp
+        <section id="{{ $anchorGrupo }}" class="mb-6 scroll-mt-4 overflow-hidden rounded-2xl border {{ $sinPlacaGrupo ? 'border-amber-300' : 'border-slate-300' }} bg-white shadow-sm">
+            <header class="flex flex-wrap items-center gap-3 px-4 py-4 {{ $sinPlacaGrupo ? 'bg-amber-100' : 'bg-slate-900 text-white' }}">
+                <div class="flex items-center gap-3">
+                    <span class="text-3xl">{{ $sinPlacaGrupo ? '⚠️' : '🚛' }}</span>
+                    <div>
+                        <p class="text-[10px] font-bold uppercase tracking-widest {{ $sinPlacaGrupo ? 'text-amber-800' : 'text-green-300' }}">{{ $sinPlacaGrupo ? 'Aún sin placa · no es un carro' : 'Carro · placa' }}</p>
+                        <p class="font-mono text-2xl font-black tracking-widest {{ $sinPlacaGrupo ? 'text-amber-900' : 'text-white' }}">{{ $sinPlacaGrupo ? 'SIN PLACA' : $placaGrupo }}</p>
+                    </div>
+                </div>
+                <div class="min-w-0 flex-1 text-xs leading-relaxed {{ $sinPlacaGrupo ? 'text-amber-900' : 'text-slate-200' }}">
+                    <p><strong>{{ $fechaGrupo }}</strong> · <strong>{{ $items->count() }} tarjeta(s) NFC</strong> · #1 a #{{ $items->count() }} en orden de lectura{{ $conductoresGrupo ? ' · Conductor: '.$conductoresGrupo : '' }}{{ $supervisoresGrupo ? ' · Supervisor: '.$supervisoresGrupo : '' }}</p>
+                    <p class="{{ $sinPlacaGrupo ? 'text-amber-800' : 'text-slate-400' }}">
+                        {{ number_format($items->sum(fn ($i) => (int) ($i->numero_racimos ?? 0)), 0, ',', '.') }} racimos ·
+                        {{ number_format($items->sum(fn ($i) => (int) ($i->numero_timbos ?? 0)), 0, ',', '.') }} timbos ·
+                        {{ number_format($items->sum(fn ($i) => (float) ($i->peso ?? 0)), 2, ',', '.') }} kg ·
+                        {{ $items->whereNotNull('fecha_hora_conductor')->count() }} completadas · {{ $items->whereNull('fecha_hora_conductor')->count() }} pendientes
+                    </p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="copiarCarro(this, 'codigos')" class="{{ $sinPlacaGrupo ? 'bg-amber-600 hover:bg-amber-700' : 'bg-green-600 hover:bg-green-500' }} rounded-xl px-4 py-2.5 text-sm font-black text-white transition">📋 Copiar códigos NFC<br><span class="text-[10px] font-semibold text-white/80">1 código por línea, en orden #1…#{{ $items->count() }}</span></button>
+                    <button type="button" onclick="copiarCarro(this, 'tabla')" class="rounded-xl px-4 py-2.5 text-sm font-bold transition ring-1 {{ $sinPlacaGrupo ? 'bg-white text-amber-900 ring-amber-400 hover:bg-amber-50' : 'bg-white/10 text-white ring-white/30 hover:bg-white/20' }}">Copiar tabla completa<br><span class="text-[10px] font-semibold opacity-70">para pegar en Excel / otra hoja (columnas)</span></button>
+                </div>
+            </header>
 
-                    <tbody class="bg-slate-100/80">
+            <div class="overflow-x-auto">
+                <table class="min-w-[980px] w-full text-left text-sm">
+                    <thead class="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
                         <tr>
-                            <td colspan="11" class="px-4 py-3">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <div>
-                                        <p class="text-xs font-black uppercase tracking-wider text-slate-700">
-                                            {{ $primero->supervisor?->name ?? 'Supervisor N/D' }}
-                                            <span class="font-normal text-slate-400">· {{ $fechaGrupo }}</span>
-                                        </p>
-                                        <p class="text-[11px] text-slate-500">
-                                            {{ $grupo->count() }} asignación(es) en esta página
-                                        </p>
-                                    </div>
-                                    <div class="flex flex-wrap gap-1.5 text-[10px] font-bold uppercase tracking-wider">
-                                        <span class="rounded-full bg-amber-100 px-2.5 py-1 text-amber-800 ring-1 ring-amber-200">
-                                            Pendientes {{ $pendientesGrupo }}
-                                        </span>
-                                        <span class="rounded-full bg-green-100 px-2.5 py-1 text-green-800 ring-1 ring-green-200">
-                                            Completados {{ $completadosGrupo }}
-                                        </span>
-                                        <span class="rounded-full bg-white px-2.5 py-1 text-slate-600 ring-1 ring-slate-200">
-                                            Racimos {{ number_format($racimosGrupo, 0, ',', '.') }}
-                                        </span>
-                                        <span class="rounded-full bg-white px-2.5 py-1 text-slate-600 ring-1 ring-slate-200">
-                                            Timbos {{ number_format($timbosGrupo, 0, ',', '.') }}
-                                        </span>
-                                        <span class="rounded-full bg-white px-2.5 py-1 text-slate-600 ring-1 ring-slate-200">
-                                            Peso {{ number_format($pesoGrupo, 2, ',', '.') }} kg
-                                        </span>
-                                    </div>
-                                </div>
+                            <th class="px-3 py-2.5 text-center">#<br><span class="font-normal normal-case">orden</span></th>
+                            <th class="px-3 py-2.5">Hora</th><th class="px-3 py-2.5">Lote</th><th class="px-3 py-2.5">Cuadrilla</th>
+                            <th class="px-3 py-2.5">Tipo</th><th class="px-3 py-2.5 text-right">Racimos</th><th class="px-3 py-2.5 text-right">Timbos</th>
+                            <th class="px-3 py-2.5 text-right">Peso (kg)</th><th class="px-3 py-2.5 text-center">Cortadores</th>
+                            <th class="px-3 py-2.5">Estado</th><th class="px-3 py-2.5">Código NFC (tarjeta)</th><th class="px-3 py-2.5 text-right">Detalle</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                    @foreach ($items as $indice => $registro)
+                        <tr data-fila data-uuid="{{ $registro->batch_uuid }}" class="{{ $indice % 2 ? 'bg-slate-50/70' : 'bg-white' }} hover:bg-green-50/60">
+                            <td data-campo="#" class="px-3 py-2.5 text-center"><span class="inline-flex h-7 w-7 items-center justify-center rounded-full {{ $sinPlacaGrupo ? 'bg-amber-600' : 'bg-slate-900' }} text-xs font-black text-white">{{ $indice + 1 }}</span></td>
+                            <td data-campo="Hora" class="whitespace-nowrap px-3 py-2.5 text-xs text-slate-600">{{ optional($registro->fecha_hora_supervisor)->format('H:i') ?? '—' }}</td>
+                            <td data-campo="Lote" class="whitespace-nowrap px-3 py-2.5 font-bold text-slate-900">{{ $registro->numero_lote }}</td>
+                            <td data-campo="Cuadrilla" class="whitespace-nowrap px-3 py-2.5 text-slate-700">{{ $registro->numero_cuadrilla }}</td>
+                            <td data-campo="Tipo" class="whitespace-nowrap px-3 py-2.5 text-xs text-slate-600">{{ $registro->tipo === 'timbo' ? 'Por timbos' : ($registro->tipo === 'malla' ? 'Por malla' : '—') }}</td>
+                            <td data-campo="Racimos" class="whitespace-nowrap px-3 py-2.5 text-right font-bold">{{ !is_null($registro->numero_racimos) ? number_format((int) $registro->numero_racimos, 0, ',', '.') : '—' }}</td>
+                            <td data-campo="Timbos" class="whitespace-nowrap px-3 py-2.5 text-right font-bold">{{ !is_null($registro->numero_timbos) ? number_format((int) $registro->numero_timbos, 0, ',', '.') : '—' }}</td>
+                            <td data-campo="Peso" class="whitespace-nowrap px-3 py-2.5 text-right font-bold">{{ !is_null($registro->peso) ? number_format((float) $registro->peso, 2, ',', '.') : '—' }}</td>
+                            <td data-campo="Cortadores" class="px-3 py-2.5 text-center"><span class="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold">{{ count($registro->cedulas_cortadores ?? []) }}</span></td>
+                            <td data-campo="Estado" class="whitespace-nowrap px-3 py-2.5 text-xs font-bold {{ $registro->fecha_hora_conductor ? 'text-green-700' : 'text-amber-700' }}">{{ $registro->fecha_hora_conductor ? '✓ Completado' : 'Pendiente' }}</td>
+                            <td class="whitespace-nowrap px-3 py-2.5">
+                                <span class="font-mono text-[11px] text-slate-500" title="{{ $registro->batch_uuid }}">{{ substr((string) $registro->batch_uuid, 0, 13) }}…</span>
+                                <button type="button" onclick="copiarTexto(this.dataset.uuid, this)" data-uuid="{{ $registro->batch_uuid }}" title="Copiar código completo de esta tarjeta" class="ml-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-50">📋 Copiar</button>
+                            </td>
+                            <td class="whitespace-nowrap px-3 py-2.5 text-right">
+                                <button type="button" onclick="var d=this.closest('tr').nextElementSibling; d.classList.toggle('hidden'); this.textContent=d.classList.contains('hidden')?'Ver':'Ocultar';" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-50">Ver</button>
                             </td>
                         </tr>
-                    </tbody>
-
-                    @foreach ($grupo as $registro)
-                        <tbody x-data="{ detalle: false }" class="divide-y divide-slate-100">
-                            <tr class="align-top transition hover:bg-slate-50/70">
-                                <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-600">
-                                    {{ optional($registro->fecha_hora_supervisor)->format('d/m/Y H:i') ?? '—' }}
-                                </td>
-                                <td class="whitespace-nowrap px-4 py-3">
-                                    @if ($registro->fecha_hora_conductor)
-                                        <span class="inline-flex rounded-full bg-green-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-green-800 ring-1 ring-green-200">
-                                            Completado
-                                        </span>
-                                    @else
-                                        <span class="inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-amber-800 ring-1 ring-amber-200">
-                                            Pendiente
-                                        </span>
-                                    @endif
-                                </td>
-                                <td class="px-4 py-3">
-                                    <p class="font-bold text-slate-900">Lote {{ $registro->numero_lote }}</p>
-                                    <p class="text-xs text-slate-500">Cuadrilla {{ $registro->numero_cuadrilla }}</p>
-                                    <p class="mt-1 break-all font-mono text-[10px] text-slate-400">{{ $registro->batch_uuid }}</p>
-                                </td>
-                                <td class="whitespace-nowrap px-4 py-3">
-                                    <p class="font-semibold text-slate-800">{{ $registro->supervisor?->name ?? 'N/D' }}</p>
-                                    <p class="text-xs text-slate-400">ID {{ $registro->supervisor_id }}</p>
-                                </td>
-                                <td class="whitespace-nowrap px-4 py-3">
-                                    @if ($registro->conductor_id)
-                                        <p class="font-semibold text-slate-800">{{ $registro->conductor?->name ?? 'N/D' }}</p>
-                                        <p class="text-xs text-slate-400">ID {{ $registro->conductor_id }}</p>
-                                    @else
-                                        <span class="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700 ring-1 ring-amber-200">
-                                            Pendiente
-                                        </span>
-                                    @endif
-                                </td>
-                                <td class="whitespace-nowrap px-4 py-3">
-                                    @if ($registro->tipo === 'timbo')
-                                        <span class="inline-flex rounded-full bg-purple-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-purple-700 ring-1 ring-purple-200">
-                                            Por timbos
-                                        </span>
-                                    @elseif ($registro->tipo === 'malla')
-                                        <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-600 ring-1 ring-slate-200">
-                                            Por malla
-                                        </span>
-                                    @else
-                                        <span class="font-normal text-slate-400">—</span>
-                                    @endif
-                                </td>
-                                <td class="whitespace-nowrap px-4 py-3 text-right font-bold text-slate-900">
-                                    @if (! is_null($registro->numero_racimos))
-                                        {{ number_format((int) $registro->numero_racimos, 0, ',', '.') }}
-                                    @else
-                                        <span class="font-normal text-slate-400">—</span>
-                                    @endif
-                                </td>
-                                <td class="whitespace-nowrap px-4 py-3 text-right font-bold text-slate-900">
-                                    @if (! is_null($registro->numero_timbos))
-                                        {{ number_format((int) $registro->numero_timbos, 0, ',', '.') }}
-                                    @else
-                                        <span class="font-normal text-slate-400">—</span>
-                                    @endif
-                                </td>
-                                <td class="whitespace-nowrap px-4 py-3 text-right font-bold text-slate-900">
-                                    @if (! is_null($registro->peso))
-                                        {{ number_format((float) $registro->peso, 2, ',', '.') }}
-                                    @else
-                                        <span class="font-normal text-slate-400">—</span>
-                                    @endif
-                                </td>
-                                <td class="whitespace-nowrap px-4 py-3 text-center">
-                                    <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">
-                                        {{ count($registro->cedulas_cortadores ?? []) }}
-                                    </span>
-                                </td>
-                                <td class="whitespace-nowrap px-4 py-3 text-right">
-                                    <button type="button" @click="detalle = !detalle"
-                                            class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 transition hover:bg-slate-50"
-                                            x-text="detalle ? 'Ocultar' : 'Ver'">
-                                    </button>
-                                </td>
-                            </tr>
-
-                            <tr x-show="detalle" x-cloak class="bg-slate-50">
-                                <td colspan="11" class="px-4 py-4">
-                                    <div class="grid gap-4 lg:grid-cols-3">
-                                        <div class="lg:col-span-2">
-                                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                                                Cédulas de cortadores ({{ count($registro->cedulas_cortadores ?? []) }})
-                                            </p>
-                                            <div class="mt-2 flex flex-wrap gap-1.5">
-                                                @forelse ($registro->cedulas_cortadores ?? [] as $cedula)
-                                                    <span class="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-slate-700 ring-1 ring-slate-200">
-                                                        {{ $cedula }}
-                                                    </span>
-                                                @empty
-                                                    <span class="text-xs text-slate-400">Sin cédulas registradas.</span>
-                                                @endforelse
-                                            </div>
-                                        </div>
-
-                                        <div class="space-y-1 text-xs text-slate-600">
-                                            <p>
-                                                <span class="font-bold text-slate-800">Estado:</span>
-                                                @if ($registro->fecha_hora_conductor)
-                                                    <span class="font-bold text-green-700">Completado en báscula</span>
-                                                @else
-                                                    <span class="font-bold text-amber-700">Pendiente de báscula</span>
-                                                @endif
-                                            </p>
-                                            <p><span class="font-bold text-slate-800">Código único:</span> <span class="break-all font-mono">{{ $registro->batch_uuid }}</span></p>
-                                            <p>
-                                                <span class="font-bold text-slate-800">Tipo de registro:</span>
-                                                {{ $registro->tipo === 'timbo' ? 'Por timbos' : ($registro->tipo === 'malla' ? 'Por malla' : '—') }}
-                                                @if ($registro->tipo === 'timbo' && ! is_null($registro->numero_timbos))
-                                                    ({{ number_format((int) $registro->numero_timbos, 0, ',', '.') }} timbos)
-                                                @endif
-                                            </p>
-                                            <p><span class="font-bold text-slate-800">Corte supervisor:</span> {{ optional($registro->fecha_hora_supervisor)->format('d/m/Y H:i:s') ?? '—' }}</p>
-                                            <p><span class="font-bold text-slate-800">Registro conductor:</span> {{ optional($registro->fecha_hora_conductor)->format('d/m/Y H:i:s') ?? '—' }}</p>
-                                            @if ($registro->placa)
-                                                <p><span class="font-bold text-slate-800">Placa:</span> {{ $registro->placa }}</p>
-                                            @endif
-                                        </div>
-                                    </div>
-                                </td>
-                            </tr>
-                        </tbody>
+                        <tr class="hidden bg-green-50/50">
+                            <td colspan="12" class="px-4 py-0 text-xs text-slate-600">
+                                <span class="block py-2"><strong class="text-slate-800">Cortadores:</strong> {{ implode(', ', $registro->cedulas_cortadores ?? []) ?: 'Sin cédulas' }} · <strong class="text-slate-800">Código completo:</strong> <span class="break-all font-mono">{{ $registro->batch_uuid }}</span> · <strong class="text-slate-800">Supervisor:</strong> {{ $registro->supervisor?->name ?? 'N/D' }} · <strong class="text-slate-800">Conductor:</strong> {{ $registro->conductor?->name ?? 'Pendiente' }} · <strong class="text-slate-800">Báscula:</strong> {{ optional($registro->fecha_hora_conductor)->format('d/m/Y H:i:s') ?? '—' }}</span>
+                            </td>
+                        </tr>
                     @endforeach
-                @empty
-                    <tbody>
-                        <tr>
-                            <td colspan="11" class="px-4 py-14 text-center">
-                                <p class="text-4xl">📭</p>
-                                <p class="mt-3 font-bold text-slate-700">No hay registros con los filtros actuales.</p>
-                                <p class="mt-1 text-sm text-slate-500">Los registros aparecerán aquí cuando el supervisor los envíe o cuando se procesen en báscula.</p>
-                            </td>
-                        </tr>
                     </tbody>
-                @endforelse
-            </table>
-        </div>
-
-        @if ($registros->hasPages())
-            <div class="border-t border-slate-200 bg-white px-4 py-3">
-                {{ $registros->links() }}
+                </table>
             </div>
-        @endif
-    </div>
+            <p class="border-t border-slate-100 bg-slate-50 px-4 py-2 text-[11px] text-slate-400">Fin del carro {{ $sinPlacaGrupo ? 'SIN PLACA' : $placaGrupo }} · {{ $items->count() }} tarjeta(s) · último #{{ $items->count() }}. Si el otro sistema pide los códigos, usa «Copiar códigos NFC» (queda mejor que seleccionar con el mouse).</p>
+        </section>
+    @empty
+        <div class="rounded-2xl border border-slate-200 bg-white px-4 py-14 text-center shadow-sm">
+            <p class="text-4xl">📭</p>
+            <p class="mt-3 font-bold text-slate-700">No hay registros con los filtros actuales.</p>
+            <p class="mt-1 text-sm text-slate-500">Los registros aparecerán aquí cuando el supervisor los envíe o cuando se procesen en báscula.</p>
+        </div>
+    @endforelse
+
+    @if ($registros->hasPages())
+        <div class="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
+            <p class="mb-2 text-[11px] text-slate-400">Ojo: cambiar de página parte la lista. Para copiar un carro completo, filtra por su placa (arriba) en vez de paginar.</p>
+            {{ $registros->links() }}
+        </div>
+    @endif
 @endsection
+
+@push('scripts')
+<script>
+    function copiarTexto(texto, boton) {
+        var listo = function () {
+            if (!boton) return;
+            var original = boton.dataset.original || boton.innerHTML;
+            boton.dataset.original = original;
+            boton.innerHTML = '¡Copiado! ✓';
+            setTimeout(function () { boton.innerHTML = original; }, 1800);
+        };
+        function fallback() {
+            var ta = document.createElement('textarea');
+            ta.value = texto; ta.style.position = 'fixed'; ta.style.opacity = '0';
+            document.body.appendChild(ta); ta.select();
+            try { document.execCommand('copy'); } catch (e) {}
+            document.body.removeChild(ta); listo();
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(texto).then(listo).catch(fallback);
+        } else { fallback(); }
+    }
+
+    function copiarCarro(boton, modo) {
+        var seccion = boton.closest('section');
+        var filas = Array.prototype.slice.call(seccion.querySelectorAll('tr[data-fila]'));
+        var texto;
+        if (modo === 'codigos') {
+            texto = filas.map(function (f) { return f.dataset.uuid; }).join('\n');
+        } else {
+            var campos = ['#', 'Hora', 'Lote', 'Cuadrilla', 'Tipo', 'Racimos', 'Timbos', 'Peso', 'Cortadores', 'Estado'];
+            var lineas = [campos.concat(['CodigoNFC']).join('\t')];
+            filas.forEach(function (f) {
+                var vals = campos.map(function (c) {
+                    var td = f.querySelector('[data-campo="' + c + '"]');
+                    return td ? td.textContent.trim().replace(/\s+/g, ' ') : '';
+                });
+                vals.push(f.dataset.uuid);
+                lineas.push(vals.join('\t'));
+            });
+            texto = lineas.join('\n');
+        }
+        copiarTexto(texto, boton);
+    }
+</script>
+@endpush
+
