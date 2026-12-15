@@ -23,15 +23,28 @@ class CosechaController extends Controller
             $porPagina = 100;
         }
 
-        // Orden pensado para copiar: primero la placa (un carro junto),
-        // luego la hora en que se creó cada tarjeta. Así las ~30 tarjetas
-        // de un carro quedan seguidas y en el orden en que se leen.
+        // Por defecto se muestra SOLO HOY. Con periodo=todos se ven todos
+        // los días; con periodo=personalizado mandan Desde/Hasta del form.
+        $periodo = $request->input('periodo', 'hoy');
+        if (! in_array($periodo, ['hoy', 'todos', 'personalizado'], true)) {
+            $periodo = 'hoy';
+        }
+
+        if ($periodo === 'hoy') {
+            $hoy = now()->toDateString();
+            $request->merge(['fecha_desde' => $hoy, 'fecha_hasta' => $hoy]);
+        } elseif ($periodo === 'todos') {
+            $request->merge(['fecha_desde' => null, 'fecha_hasta' => null]);
+        }
+
+        // Orden: primero la placa (un carro junto), dentro de cada carro
+        // la tarjeta más reciente primero.
         $registros = $this->filteredQuery($request)
             ->with(['supervisor:id,name', 'conductor:id,name,placa'])
             ->orderByRaw("CASE WHEN placa IS NULL OR TRIM(placa) = '' THEN 1 ELSE 0 END")
             ->orderByRaw('UPPER(TRIM(placa))')
-            ->orderBy('fecha_hora_supervisor')
-            ->orderBy('id')
+            ->orderByDesc('fecha_hora_supervisor')
+            ->orderByDesc('id')
             ->paginate($porPagina)
             ->withQueryString();
 
@@ -60,18 +73,62 @@ class CosechaController extends Controller
 
         // Resumen por placa (carro) de todos los registros filtrados:
         // es la unidad que se copia al otro sistema.
-        $resumenPlacas = $this->filteredQuery($request)
-            ->selectRaw("NULLIF(UPPER(TRIM(placa)), '') as placa")
+        $resumenPlacasCrudo = $this->filteredQuery($request)
+            ->select('placa')
             ->selectRaw('COUNT(*) as total_registros')
             ->selectRaw('COALESCE(SUM(CASE WHEN fecha_hora_conductor IS NULL THEN 1 ELSE 0 END), 0) as pendientes_total')
             ->selectRaw('COALESCE(SUM(CASE WHEN fecha_hora_conductor IS NOT NULL THEN 1 ELSE 0 END), 0) as completados_total')
             ->selectRaw('COALESCE(SUM(numero_racimos), 0) as racimos_total')
             ->selectRaw('COALESCE(SUM(numero_timbos), 0) as timbos_total')
             ->selectRaw('COALESCE(SUM(peso), 0) as peso_total')
-            ->groupByRaw("NULLIF(UPPER(TRIM(placa)), '')")
-            ->orderByRaw("CASE WHEN NULLIF(UPPER(TRIM(placa)), '') IS NULL THEN 1 ELSE 0 END")
-            ->orderBy('placa')
+            ->selectRaw('MAX(fecha_hora_supervisor) as ultima_fecha')
+            ->groupBy('placa')
             ->get();
+
+        // La normalización (mayúsculas/sin espacios) se hace en PHP:
+        // agrupar por la expresión en SQL dispara el error 1055 de
+        // ONLY_FULL_GROUP_BY en este MySQL. Aquí además se fusionan
+        // variantes de la misma placa ('abc123' y 'ABC123').
+        $porPlaca = collect();
+        foreach ($resumenPlacasCrudo as $grupoPlaca) {
+            $clavePlaca = strtoupper(trim((string) ($grupoPlaca->placa ?? ''))) ?: null;
+
+            if (! $porPlaca->has($clavePlaca)) {
+                $grupoPlaca->placa = $clavePlaca;
+                $porPlaca->put($clavePlaca, $grupoPlaca);
+                continue;
+            }
+
+            $destino = $porPlaca->get($clavePlaca);
+            $destino->total_registros = (int) $destino->total_registros + (int) $grupoPlaca->total_registros;
+            $destino->pendientes_total = (int) $destino->pendientes_total + (int) $grupoPlaca->pendientes_total;
+            $destino->completados_total = (int) $destino->completados_total + (int) $grupoPlaca->completados_total;
+            $destino->racimos_total = (int) $destino->racimos_total + (int) $grupoPlaca->racimos_total;
+            $destino->timbos_total = (int) $destino->timbos_total + (int) $grupoPlaca->timbos_total;
+            $destino->peso_total = (float) $destino->peso_total + (float) $grupoPlaca->peso_total;
+            if ($grupoPlaca->ultima_fecha > $destino->ultima_fecha) {
+                $destino->ultima_fecha = $grupoPlaca->ultima_fecha;
+            }
+        }
+
+        $resumenPlacas = $porPlaca->values()
+            ->sort(function ($a, $b) {
+                $aSinPlaca = empty($a->placa);
+                $bSinPlaca = empty($b->placa);
+
+                if ($aSinPlaca !== $bSinPlaca) {
+                    return $aSinPlaca ? 1 : -1;
+                }
+
+                // Más reciente primero (según la última tarjeta del carro).
+                $porFecha = $b->ultima_fecha <=> $a->ultima_fecha;
+                if ($porFecha !== 0) {
+                    return $porFecha;
+                }
+
+                return strcmp((string) $a->placa, (string) $b->placa);
+            })
+            ->values();
 
         $nombresSupervisores = User::query()
             ->whereIn('id', $resumenSupervisores->pluck('supervisor_id'))
@@ -95,7 +152,8 @@ class CosechaController extends Controller
             'resumenSupervisores',
             'resumenPlacas',
             'nombresSupervisores',
-            'porPagina'
+            'porPagina',
+            'periodo'
         ));
     }
 
