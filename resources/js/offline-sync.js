@@ -4,7 +4,7 @@
  * Cola local de registros de cosecha en IndexedDB y sincronización
  * idempotente contra Laravel Sanctum.
  *
- * - Guarda los registros cuando no hay red.
+ * - Guarda los registros localmente antes de intentar usar la red.
  * - Reintenta automáticamente al recuperar conexión y cada 60 segundos.
  * - El backend usa batch_uuid como clave única (firstOrCreate), por lo que
  *   reenviar un registro nunca genera duplicados.
@@ -21,12 +21,14 @@
     const DB_NAME = 'cosecha_cb_offline';
     const DB_VERSION = 1;
     const STORE = 'pending_cosechas';
+    const FALLBACK_KEY = 'cosecha_cb_pending_fallback';
     const TOKEN_KEY = 'nfc_api_token';
     const USER_KEY = 'nfc_user';
     const API_PATH = '/api/cosechas/registrar';
     const REQUEST_TIMEOUT_MS = 20000;
 
     let syncing = false;
+    let resyncRequested = false;
 
     function appBaseUrl() {
         // La API vive en el mismo origen que la página. Usar location.origin
@@ -100,36 +102,171 @@
         );
     }
 
+    function localStore() {
+        try {
+            return global.localStorage;
+        } catch (error) {
+            throw new Error('El almacenamiento local no está disponible.');
+        }
+    }
+
+    function readFallback() {
+        const store = localStore();
+        const raw = store.getItem(FALLBACK_KEY);
+
+        if (!raw) {
+            return [];
+        }
+
+        let items;
+
+        try {
+            items = JSON.parse(raw);
+        } catch (error) {
+            throw new Error('La cola local de respaldo está dañada.');
+        }
+
+        if (!Array.isArray(items)) {
+            throw new Error('La cola local de respaldo no es válida.');
+        }
+
+        return items;
+    }
+
+    function writeFallback(items) {
+        localStore().setItem(FALLBACK_KEY, JSON.stringify(items));
+    }
+
+    function mergeRecords(indexedDbItems, fallbackItems) {
+        const records = Object.create(null);
+
+        function mergeItem(item) {
+            if (!item || !item.batch_uuid) {
+                return;
+            }
+
+            const current = records[item.batch_uuid];
+            const currentTime = current ? Date.parse(current.created_at || '') || 0 : -1;
+            const itemTime = Date.parse(item.created_at || '') || 0;
+
+            if (!current || itemTime >= currentTime) {
+                records[item.batch_uuid] = item;
+            }
+        }
+
+        (indexedDbItems || []).forEach(mergeItem);
+        (fallbackItems || []).forEach(mergeItem);
+
+        return Object.keys(records).map((batchUuid) => records[batchUuid]);
+    }
+
+    function enqueueFallback(registro) {
+        const items = readFallback().filter(
+            (item) => item && item.batch_uuid !== registro.batch_uuid
+        );
+
+        items.push(registro);
+        writeFallback(items);
+
+        return registro;
+    }
+
+    function removeFallback(batchUuid) {
+        const items = readFallback().filter(
+            (item) => item && item.batch_uuid !== batchUuid
+        );
+
+        writeFallback(items);
+    }
+
     /**
-     * Encola un registro para sincronizarlo después.
+     * Encola un registro para sincronizarlo después. Si IndexedDB no está
+     * disponible, usa localStorage como respaldo para no perder el dato.
      */
     function enqueue(payload) {
         const registro = Object.assign({}, payload, {
             created_at: new Date().toISOString(),
         });
 
-        return withStore('readwrite', (store) => store.put(registro)).then(() => registro);
+        return withStore('readwrite', (store) => store.put(registro))
+            .then(() => registro)
+            .catch((indexedDbError) => {
+                try {
+                    return enqueueFallback(registro);
+                } catch (fallbackError) {
+                    const storageError = new Error(
+                        'No se pudo guardar el registro en la cola local: '
+                        + (fallbackError.message || indexedDbError.message || 'almacenamiento no disponible')
+                    );
+                    storageError.code = 'queue_storage';
+
+                    throw storageError;
+                }
+            });
     }
 
     /**
-     * Devuelve todos los registros pendientes.
+     * Devuelve y combina los registros guardados en IndexedDB y el respaldo.
      */
     function all() {
-        return withStore('readonly', (store) => store.getAll()).then((items) => items || []);
+        let fallbackItems = null;
+
+        try {
+            fallbackItems = readFallback();
+        } catch (error) {
+            fallbackItems = null;
+        }
+
+        return withStore('readonly', (store) => store.getAll())
+            .then((items) => mergeRecords(items || [], fallbackItems || []))
+            .catch((indexedDbError) => {
+                if (fallbackItems !== null) {
+                    return fallbackItems;
+                }
+
+                const storageError = new Error(
+                    'No se pudo leer la cola local: ' + (indexedDbError.message || 'almacenamiento no disponible')
+                );
+                storageError.code = 'queue_storage';
+
+                throw storageError;
+            });
     }
 
     /**
      * Elimina un registro de la cola.
      */
-    function remove(batchUuid) {
-        return withStore('readwrite', (store) => store.delete(batchUuid));
+    async function remove(batchUuid) {
+        let indexedDbError = null;
+        let fallbackError = null;
+
+        try {
+            await withStore('readwrite', (store) => store.delete(batchUuid));
+        } catch (error) {
+            indexedDbError = error;
+        }
+
+        try {
+            removeFallback(batchUuid);
+        } catch (error) {
+            fallbackError = error;
+        }
+
+        if (indexedDbError && fallbackError) {
+            const storageError = new Error(
+                'No se pudo eliminar el registro sincronizado de la cola local.'
+            );
+            storageError.code = 'queue_storage';
+
+            throw storageError;
+        }
     }
 
     /**
      * Cantidad total de registros pendientes.
      */
     function count() {
-        return withStore('readonly', (store) => store.count()).then((total) => total || 0);
+        return all().then((items) => items.length);
     }
 
     /**
@@ -223,6 +360,8 @@
      */
     function syncPending() {
         if (syncing) {
+            resyncRequested = true;
+
             return pendingCount(currentUser()).then((pending) => ({
                 synced: 0,
                 failed: 0,
@@ -304,18 +443,34 @@
                     })
                         .then((response) => {
                             if (response.ok) {
-                                synced += 1;
+                                return response.json()
+                                    .then((body) => {
+                                        if (!body || body.ok !== true) {
+                                            failed += 1;
 
-                                return remove(registro.batch_uuid);
+                                            return undefined;
+                                        }
+
+                                        synced += 1;
+
+                                        return remove(registro.batch_uuid);
+                                    });
                             }
 
-                            // 401/403: token vencido, rol incorrecto o registro
-                            // de otro usuario. Se detiene la cola hasta que la
-                            // persona vuelva a iniciar sesión.
-                            if (response.status === 401 || response.status === 403) {
+                            // 401: token vencido. Se detiene la cola hasta que
+                            // la persona vuelva a iniciar sesión.
+                            if (response.status === 401) {
                                 authFailed = true;
 
                                 return Promise.reject(new Error('auth'));
+                            }
+
+                            // 403: el servidor rechazó la propiedad o el rol.
+                            // Se conserva el registro y se continúa con los demás.
+                            if (response.status === 403) {
+                                failed += 1;
+
+                                return undefined;
                             }
 
                             // 422 (validación) u otro error del servidor: se
@@ -360,6 +515,11 @@
             )
             .finally(() => {
                 syncing = false;
+
+                if (resyncRequested) {
+                    resyncRequested = false;
+                    global.setTimeout(() => syncPending().catch(() => undefined), 0);
+                }
             });
     }
 
@@ -382,12 +542,19 @@
                 }, 60000);
             }
         });
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && global.navigator.onLine) {
+                syncPending().catch(() => undefined);
+            }
+        });
     }
 
     global.OfflineSync = {
         DB_NAME,
         DB_VERSION,
         STORE,
+        FALLBACK_KEY,
         enqueue,
         all,
         allForRole,

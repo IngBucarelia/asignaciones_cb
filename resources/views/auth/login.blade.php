@@ -272,6 +272,7 @@
                         name: resultado.usuario.name,
                         role: resultado.usuario.role
                     });
+                    OfflineAuth.guardarCredenciales(email, password);
 
                     this.mensajeOffline = 'Ingresando sin conexión...';
                     window.location.assign(destino);

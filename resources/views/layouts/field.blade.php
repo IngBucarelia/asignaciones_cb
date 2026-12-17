@@ -378,6 +378,8 @@
                             if (!resultado.ok && resultado.motivo === 'credenciales') {
                                 window.OfflineAuth.limpiarSesion();
                                 window.location.assign('/login');
+                            } else if (resultado.ok && window.OfflineSync) {
+                                window.OfflineSync.sync().catch(function () {});
                             }
 
                             return null;
@@ -401,7 +403,7 @@
     <script src="/js/offline-auth.js?v=14"></script>
     <script src="/js/nfc-service.js?v=14"></script>
     <script src="/js/nfc-encryption.js?v=14"></script>
-    <script src="/js/offline-sync.js?v=14"></script>
+    <script src="/js/offline-sync.js?v=15"></script>
     <script src="/js/pwa-update.js?v=16"></script>
     @stack('scripts')
     {{-- Alpine se inserta al final y después de los scripts de la vista para

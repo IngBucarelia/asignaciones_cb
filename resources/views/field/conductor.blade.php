@@ -276,6 +276,8 @@
                         this.pendientes = await window.OfflineSync.countForRole('conductor');
                     } catch (error) {
                         this.pendientes = 0;
+                        this.syncMessage = 'No se pudo leer la cola local: '
+                            + (error && error.message ? error.message : 'almacenamiento no disponible');
                     }
                 },
 
@@ -480,70 +482,72 @@
                     }
                 },
 
-                // Envía el registro al panel administrativo. Si no hay
-                // conexión, token o el servidor falla, se guarda en la cola
-                // local (IndexedDB) para reintentar sin bloquear el trabajo.
+                // Guarda primero en la cola local y luego intenta enviarlo al
+                // panel; si falla, el registro permanece para reintentar.
                 async sincronizarPanel(payload) {
-                    if (!payload || !window.OfflineSync) {
-                        this.panelEstado = 'El panel se actualizará cuando báscula procese la tarjeta.';
+                    if (!payload) {
                         return;
                     }
 
-                    const token = window.localStorage.getItem('nfc_api_token');
-                    let motivoCola = 'Registro en cola; se enviará al panel cuando haya conexión.';
+                    if (!window.OfflineSync) {
+                        this.error = 'No se pudo acceder a la cola local. La información quedó guardada en la tarjeta.';
+                        this.panelEstado = 'La actualización del panel dependerá del procesamiento en báscula.';
+                        return;
+                    }
 
-                    if (!token) {
-                        motivoCola = 'No hay token de sesión. El registro quedó en cola; vuelva a iniciar sesión y use "Enviar cola".';
-                    } else if (navigator.onLine) {
-                        const headers = {
-                            'Content-Type': 'application/json',
-                            Accept: 'application/json',
-                            Authorization: 'Bearer ' + token,
-                        };
-                        const controller = new AbortController();
-                        const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+                    const registro = Object.assign({}, payload, {
+                        endpoint: '/api/cosechas/conductor',
+                        sync_role: 'conductor',
+                    });
 
-                        try {
-                            const response = await fetch(
-                                window.OfflineSync.apiUrl('/api/cosechas/conductor'),
-                                {
-                                    method: 'POST',
-                                    headers: headers,
-                                    body: JSON.stringify(payload),
-                                    signal: controller.signal,
-                                }
-                            );
+                    try {
+                        // La cola se confirma antes de intentar usar la red. Así,
+                        // una espera o cierre inesperado no pierde la información.
+                        await window.OfflineSync.enqueue(registro);
+                        await this.refrescarPendientes();
+                    } catch (error) {
+                        this.error = 'La tarjeta quedó guardada, pero no se pudo guardar la cola local: '
+                            + (error && error.message ? error.message : 'almacenamiento no disponible');
+                        this.panelEstado = 'La actualización del panel dependerá del procesamiento en báscula.';
+                        return;
+                    }
 
-                            if (response.ok) {
-                                this.panelEstado = 'Registro visible en el panel administrativo.';
-                                await this.refrescarPendientes();
-                                return;
-                            }
-
-                            if (response.status === 401) {
-                                motivoCola = 'La sesión expiró. El registro quedó en cola; vuelva a iniciar sesión y use "Enviar cola".';
-                            } else if (response.status === 403 || response.status === 422) {
-                                this.panelEstado = 'La tarjeta quedó guardada. El panel se actualizará al procesar en báscula.';
-                                return;
-                            }
-                        } catch (error) {
-                            // Error de red o tiempo de espera: se encola.
-                        } finally {
-                            window.clearTimeout(timeoutId);
-                        }
+                    if (navigator.onLine === false) {
+                        this.panelEstado = 'Registro guardado en la cola local; se enviará al panel cuando haya conexión.';
+                        this.syncMessage = 'Guardado sin conexión. La cola se enviará automáticamente al recuperar internet.';
+                        return;
                     }
 
                     try {
-                        await window.OfflineSync.enqueue(Object.assign({}, payload, {
-                            endpoint: '/api/cosechas/conductor',
-                            sync_role: 'conductor',
-                        }));
-                        this.panelEstado = motivoCola;
+                        const result = await window.OfflineSync.sync();
                         await this.refrescarPendientes();
+
+                        const pendientesRol = await window.OfflineSync.allForRole('conductor');
+                        const siguePendiente = pendientesRol.some(
+                            (item) => item.batch_uuid === payload.batch_uuid
+                        );
+
+                        if (!siguePendiente) {
+                            this.panelEstado = 'Registro visible en el panel administrativo.';
+                            return;
+                        }
+
+                        if (result.authFailed) {
+                            this.panelEstado = 'Registro guardado en la cola local; la sesión expiró y debe iniciar sesión nuevamente.';
+                        } else if (result.offline) {
+                            this.panelEstado = 'Registro guardado en la cola local; se enviará cuando haya conexión.';
+                        } else if (result.busy) {
+                            this.panelEstado = 'Registro guardado en la cola local; una sincronización ya está en curso.';
+                        } else if (result.failed > 0) {
+                            this.panelEstado = 'Registro guardado en la cola local; no se pudo enviar todavía y se reintentará.';
+                        } else {
+                            this.panelEstado = 'Registro guardado en la cola local; se reintentará automáticamente.';
+                        }
                     } catch (error) {
-                        // La tarjeta es la fuente principal; no se bloquea al
-                        // conductor si IndexedDB no está disponible.
-                        this.panelEstado = 'La tarjeta quedó guardada. El panel se actualizará al procesar en báscula.';
+                        await this.refrescarPendientes();
+                        this.panelEstado = 'Registro guardado en la cola local; se reintentará automáticamente.';
+                        this.syncMessage = 'No se pudo enviar ahora: '
+                            + (error && error.message ? error.message : 'error desconocido');
                     }
                 },
 
