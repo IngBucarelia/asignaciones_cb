@@ -102,7 +102,7 @@
                         <tr data-fila data-uuid="{{ $registro->batch_uuid }}" class="{{ $indice % 2 ? 'bg-slate-50/70' : 'bg-white' }} hover:bg-green-50/60">
                             <td data-campo="#" class="px-3 py-2.5 text-center"><span data-insignia data-numero="{{ $indice + 1 }}" class="inline-flex h-8 w-8 items-center justify-center rounded-full {{ $sinPlacaGrupo ? 'bg-amber-600' : 'bg-green-800' }} text-sm font-black text-white">{{ $indice + 1 }}</span></td>
                             <td class="whitespace-nowrap px-3 py-2.5">
-                                <p class="text-xs text-slate-500">{{ optional($registro->fecha_hora_supervisor)->format('H:i') ?? '—' }} · Cuadrilla {{ $registro->numero_cuadrilla }}@if ($registro->tipo) · {{ $registro->tipo === 'timbo' ? 'Por timbos' : 'Por malla' }}@endif</p>
+                                <p class="text-xs text-slate-500">{{ optional($registro->fecha_hora_supervisor)->format('H:i') ?? '—' }} · Cuadrilla {{ $registro->numero_cuadrilla }}@if ($registro->tipo) · {{ $registro->tipo === 'timbo' ? 'Por racimos' : 'Por malla' }}@endif</p>
                                 <p class="text-lg font-black text-slate-900">Lote {{ $registro->numero_lote }}</p>
                                 <p class="text-[11px] font-bold {{ $registro->fecha_hora_conductor ? 'text-green-700' : 'text-amber-700' }}">{{ $registro->fecha_hora_conductor ? '✓ Completado' : 'Pendiente' }}</p>
                             </td>
