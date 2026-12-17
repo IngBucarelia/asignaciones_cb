@@ -9,7 +9,7 @@
  */
 'use strict';
 
-const CACHE_VERSION = 'cosecha-cb-v14';
+const CACHE_VERSION = 'cosecha-cb-v16';
 const CACHE_NAME = 'cosecha-cb-cache-' + CACHE_VERSION;
 const LAST_NAVIGATION_KEY = 'cosecha-cb-last-navigation';
 
@@ -20,6 +20,8 @@ const PRECACHE_PATHS = [
     './js/nfc-service.js?v=14',
     './js/nfc-encryption.js?v=14',
     './js/offline-sync.js?v=14',
+    './js/offline-lotes.js?v=15',
+    './js/pwa-update.js?v=16',
     './js/vendor/alpine.min.js?v=14',
     './js/vendor/tailwindcss.js?v=14',
     './js/vendor/bcrypt.min.js?v=14',
@@ -58,7 +60,7 @@ self.addEventListener('install', (event) => {
                         .catch(() => undefined);
                 })
             )
-        ).then(() => self.skipWaiting())
+        )
     );
 });
 

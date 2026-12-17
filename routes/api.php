@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\CosechaController;
+use App\Http\Controllers\LoteController;
 use App\Http\Controllers\NfcEncryptionController;
 use App\Http\Controllers\OfflineAuthController;
 use Illuminate\Http\Request;
@@ -34,6 +35,15 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/cosechas/conductor', [CosechaController::class, 'registrarConductorApi'])
         ->middleware('role:conductor')
         ->name('api.cosechas.conductor');
+
+    Route::middleware('role:supervisor')
+        ->prefix('lotes')
+        ->name('api.lotes.')
+        ->group(function () {
+            Route::get('/', [LoteController::class, 'index'])->name('index');
+            Route::post('/', [LoteController::class, 'store'])->name('store');
+            Route::post('/eliminar', [LoteController::class, 'destroy'])->name('destroy');
+        });
 
     Route::patch('/conductores/placa', function (Request $request) {
         $data = $request->validate([

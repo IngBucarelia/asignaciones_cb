@@ -21,6 +21,30 @@
             </div>
         </section>
 
+        {{-- Catálogo de lotes: disponible sin leer tarjeta y sin conexión --}}
+        <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div class="flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-400">Lotes</p>
+                    <p class="mt-1 text-sm font-bold text-slate-900">Catálogo de lotes</p>
+                    <p class="mt-1 text-xs text-slate-500">
+                        Disponible sin conexión. Los cambios se guardan en el dispositivo y se
+                        sincronizan cuando recupere internet.
+                    </p>
+                </div>
+                <button type="button" @click="abrirModalLotes()"
+                        class="shrink-0 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-slate-800">
+                    Registrar nuevo lote
+                </button>
+            </div>
+            <p x-show="lotesPendientes > 0" x-cloak
+               class="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+                <span x-text="lotesPendientes"></span> cambio(s) de lotes pendientes de sincronizar.
+            </p>
+            <p x-show="lotesSyncMessage" x-cloak
+               class="mt-2 text-xs font-semibold text-slate-500" x-text="lotesSyncMessage"></p>
+        </section>
+
         <div x-show="exito" x-cloak class="rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-semibold text-green-800" x-text="exito"></div>
         <div x-show="panelEstado" x-cloak class="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs font-semibold text-sky-800">
             <p x-text="panelEstado"></p>
@@ -73,13 +97,50 @@
                                class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm shadow-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
                     </div>
 
-                    <div>
+                    <div class="relative" @click.outside="loteListaAbierta = false">
                         <label for="numero_lote" class="mb-1 block text-sm font-semibold text-slate-700">
                             Número de lote <span class="text-red-600">*</span>
                         </label>
-                        <input id="numero_lote" x-model="numeroLote" type="text" inputmode="numeric" maxlength="50"
-                               placeholder="Ej. 7"
-                               class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm shadow-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
+                        <div class="relative">
+                            <input id="numero_lote" x-model="loteBusqueda" type="text" maxlength="50"
+                                   @focus="abrirListaLote($event)"
+                                   @input="alEscribirLote()"
+                                   @keydown.enter.prevent="seleccionarPrimerLote()"
+                                   @keydown.escape="loteListaAbierta = false"
+                                   placeholder="Buscar y seleccionar lote" autocomplete="off"
+                                   role="combobox"
+                                   :aria-expanded="loteListaAbierta ? 'true' : 'false'"
+                                   aria-controls="lista-lotes-supervisor"
+                                   class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 pr-10 text-sm shadow-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
+                            <button type="button" x-show="loteBusqueda !== '' || numeroLote !== ''"
+                                    @click="limpiarLote()" aria-label="Limpiar lote seleccionado"
+                                    class="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">
+                                ×
+                            </button>
+                        </div>
+                        <template x-if="loteListaAbierta">
+                            <div id="lista-lotes-supervisor" role="listbox"
+                                 class="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
+                                <template x-for="lote in lotesFiltrados()" :key="lote">
+                                    <button type="button" role="option"
+                                            :aria-selected="numeroLote === lote ? 'true' : 'false'"
+                                            @click="seleccionarLote(lote)"
+                                            class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-slate-700 transition hover:bg-green-50"
+                                            :class="numeroLote === lote ? 'bg-green-50 font-bold text-green-800' : ''">
+                                        <span x-text="lote"></span>
+                                        <span x-show="numeroLote === lote" class="text-xs">✓</span>
+                                    </button>
+                                </template>
+                                <p x-show="lotesFiltrados().length === 0"
+                                   class="px-4 py-2 text-xs text-slate-400">
+                                    No se encontraron lotes.
+                                </p>
+                            </div>
+                        </template>
+                        <p x-show="numeroLote === '' && loteBusqueda !== ''" x-cloak
+                           class="mt-1 text-xs text-slate-500">
+                            Seleccione un lote de la lista.
+                        </p>
                     </div>
                 </div>
 
@@ -184,10 +245,80 @@
                 </button>
             </div>
         </div>
+
+        {{-- Modal para registrar o eliminar lotes del catálogo --}}
+        <div x-show="modalLotes" x-cloak
+             class="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 p-4 sm:items-center">
+            <div class="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl" @click.outside="modalLotes = false">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h3 class="text-lg font-black text-slate-900">Registrar o eliminar lotes</h3>
+                        <p class="mt-1 text-xs text-slate-500">
+                            Los cambios quedan guardados en este dispositivo y se sincronizan
+                            con el servidor cuando haya conexión.
+                        </p>
+                    </div>
+                    <button type="button" @click="modalLotes = false" aria-label="Cerrar"
+                            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-lg leading-none text-slate-600 transition hover:bg-slate-200">
+                        ×
+                    </button>
+                </div>
+
+                <div class="mt-4">
+                    <label for="nuevo_lote" class="mb-1 block text-sm font-semibold text-slate-700">
+                        Nuevo número de lote
+                    </label>
+                    <div class="flex gap-2">
+                        <input id="nuevo_lote" x-model="nuevoLote" @keydown.enter.prevent="registrarLote()"
+                               type="text" maxlength="50" placeholder="Ej. 7-2026" autocomplete="off"
+                               class="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm shadow-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
+                        <button type="button" @click="registrarLote()"
+                                class="shrink-0 rounded-xl bg-green-800 px-4 py-3 text-sm font-bold text-white transition hover:bg-green-900">
+                            Registrar
+                        </button>
+                    </div>
+                    <p x-show="loteError" x-cloak class="mt-2 text-xs font-semibold text-red-700" x-text="loteError"></p>
+                    <p x-show="loteMensaje" x-cloak class="mt-2 text-xs font-semibold text-green-700" x-text="loteMensaje"></p>
+                </div>
+
+                <div class="mt-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="buscar_lote_modal" class="text-xs font-semibold text-slate-600">
+                            Lotes registrados (<span x-text="lotes.length"></span>)
+                        </label>
+                        <button type="button" x-show="lotesPendientes > 0" @click="sincronizarLotes(true)"
+                                :disabled="sincronizandoLotes"
+                                class="text-[11px] font-bold text-sky-700 underline disabled:opacity-50">
+                            <span x-show="!sincronizandoLotes">Sincronizar ahora</span>
+                            <span x-show="sincronizandoLotes" x-cloak>Sincronizando...</span>
+                        </button>
+                    </div>
+                    <input id="buscar_lote_modal" x-model="busquedaLotesModal" type="text"
+                           placeholder="Buscar lote..." autocomplete="off"
+                           class="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm shadow-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
+                    <div class="mt-2 max-h-56 overflow-auto rounded-xl border border-slate-200">
+                        <template x-for="lote in lotesModalFiltrados()" :key="lote">
+                            <div class="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2 last:border-b-0">
+                                <span class="truncate text-sm font-semibold text-slate-700" x-text="lote"></span>
+                                <button type="button" @click="eliminarLote(lote)"
+                                        class="shrink-0 rounded-lg bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-700 transition hover:bg-red-100">
+                                    Eliminar
+                                </button>
+                            </div>
+                        </template>
+                        <p x-show="lotesModalFiltrados().length === 0"
+                           class="px-3 py-4 text-center text-xs text-slate-400">
+                            No hay lotes para mostrar.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 @endsection
 
 @push('scripts')
+    <script src="/js/offline-lotes.js?v=15"></script>
     <script>
         function supervisorApp() {
             return {
@@ -196,6 +327,17 @@
                 tarjetaValidada: false,
                 numeroCuadrilla: '',
                 numeroLote: '',
+                lotes: @json($lotes ?? []),
+                lotesPendientes: 0,
+                loteBusqueda: '',
+                loteListaAbierta: false,
+                modalLotes: false,
+                nuevoLote: '',
+                busquedaLotesModal: '',
+                loteError: '',
+                loteMensaje: '',
+                lotesSyncMessage: '',
+                sincronizandoLotes: false,
                 cedulaInput: '',
                 cedulas: [],
                 error: '',
@@ -219,6 +361,12 @@
 
                     this.iniciado = true;
 
+                    window.addEventListener('offline-lotes:updated', (event) => {
+                        this.aplicarEstadoLotes(event.detail || {});
+                    });
+
+                    this.inicializarLotes();
+
                     await this.refrescarPendientes();
 
                     window.addEventListener('offline-sync:finished', (event) => {
@@ -239,6 +387,237 @@
 
                         this.refrescarPendientes();
                     });
+                },
+
+                inicializarLotes() {
+                    if (!window.OfflineLotes) {
+                        this.lotesSyncMessage = 'El catálogo de lotes offline no está disponible.';
+                        return;
+                    }
+
+                    this.aplicarEstadoLotes(window.OfflineLotes.cargar(this.lotes));
+                    window.OfflineLotes.activarAutoSync();
+                    this.sincronizarLotes(false);
+                },
+
+                aplicarEstadoLotes(estado) {
+                    if (Array.isArray(estado.lotes)) {
+                        this.lotes = estado.lotes;
+                    }
+
+                    if (typeof estado.pendientes === 'number') {
+                        this.lotesPendientes = estado.pendientes;
+                    }
+
+                    if (this.numeroLote && !this.lotes.includes(this.numeroLote)) {
+                        this.numeroLote = '';
+                        this.loteBusqueda = '';
+                    }
+                },
+
+                async sincronizarLotes(mostrarEstado = false) {
+                    if (!window.OfflineLotes) {
+                        return null;
+                    }
+
+                    this.sincronizandoLotes = true;
+
+                    try {
+                        const resultado = await window.OfflineLotes.sincronizar();
+                        this.aplicarEstadoLotes(resultado);
+
+                        if (resultado.offline) {
+                            if (mostrarEstado) {
+                                this.lotesSyncMessage = 'Sin conexión. Los cambios de lotes quedan guardados en este dispositivo.';
+                            }
+                        } else if (resultado.authFailed) {
+                            if (mostrarEstado) {
+                                this.lotesSyncMessage = 'La sesión expiró. Vuelva a iniciar sesión para sincronizar los lotes.';
+                            }
+                        } else if (resultado.failed > 0) {
+                            if (mostrarEstado) {
+                                this.lotesSyncMessage = resultado.failed + ' cambio(s) de lotes no se pudieron enviar; se reintentará automáticamente.';
+                            }
+                        } else {
+                            this.lotesSyncMessage = '';
+
+                            if (mostrarEstado) {
+                                this.loteMensaje = 'Lotes sincronizados.';
+                            }
+                        }
+
+                        return resultado;
+                    } catch (error) {
+                        if (mostrarEstado) {
+                            this.lotesSyncMessage = 'No se pudo sincronizar el catálogo de lotes.';
+                        }
+
+                        return null;
+                    } finally {
+                        this.sincronizandoLotes = false;
+                    }
+                },
+
+                abrirModalLotes() {
+                    this.modalLotes = true;
+                    this.busquedaLotesModal = '';
+                    this.loteError = '';
+                    this.loteMensaje = '';
+                },
+
+                abrirListaLote(event) {
+                    this.loteListaAbierta = true;
+
+                    if (event && event.target && typeof event.target.select === 'function' && this.loteBusqueda) {
+                        event.target.select();
+                    }
+                },
+
+                alEscribirLote() {
+                    this.loteListaAbierta = true;
+
+                    const texto = String(this.loteBusqueda || '').trim().toLowerCase();
+
+                    if (!this.numeroLote || texto !== String(this.numeroLote).trim().toLowerCase()) {
+                        this.numeroLote = '';
+                    }
+                },
+
+                lotesFiltrados() {
+                    const consulta = String(this.loteBusqueda || '').trim().toLowerCase();
+                    const lista = Array.isArray(this.lotes) ? this.lotes : [];
+
+                    if (!consulta || (this.numeroLote && consulta === String(this.numeroLote).trim().toLowerCase())) {
+                        return lista;
+                    }
+
+                    return lista.filter((lote) => String(lote).toLowerCase().includes(consulta));
+                },
+
+                seleccionarLote(lote) {
+                    this.numeroLote = lote;
+                    this.loteBusqueda = lote;
+                    this.loteListaAbierta = false;
+                },
+
+                seleccionarPrimerLote() {
+                    const candidatos = this.lotesFiltrados();
+
+                    if (candidatos.length === 0) {
+                        return;
+                    }
+
+                    const texto = String(this.loteBusqueda || '').trim().toLowerCase();
+                    const exacto = candidatos.find((lote) => String(lote).toLowerCase() === texto);
+
+                    this.seleccionarLote(exacto || candidatos[0]);
+                },
+
+                limpiarLote() {
+                    this.numeroLote = '';
+                    this.loteBusqueda = '';
+                    this.loteListaAbierta = true;
+                },
+
+                lotesModalFiltrados() {
+                    const consulta = String(this.busquedaLotesModal || '').trim().toLowerCase();
+                    const lista = Array.isArray(this.lotes) ? this.lotes : [];
+
+                    if (!consulta) {
+                        return lista;
+                    }
+
+                    return lista.filter((lote) => String(lote).toLowerCase().includes(consulta));
+                },
+
+                async registrarLote() {
+                    this.loteError = '';
+                    this.loteMensaje = '';
+
+                    const numero = String(this.nuevoLote || '').trim();
+
+                    if (!numero) {
+                        this.loteError = 'Escriba el número del nuevo lote.';
+                        return;
+                    }
+
+                    if (numero.includes('|')) {
+                        this.loteError = 'El número de lote no puede contener el carácter "|".';
+                        return;
+                    }
+
+                    if (!window.OfflineLotes) {
+                        this.loteError = 'El catálogo de lotes offline no está disponible.';
+                        return;
+                    }
+
+                    const resultado = window.OfflineLotes.agregar(numero);
+
+                    this.aplicarEstadoLotes(resultado);
+
+                    if (!resultado.ok) {
+                        this.loteError = resultado.message || 'No se pudo registrar el lote.';
+                        return;
+                    }
+
+                    this.nuevoLote = '';
+                    this.numeroLote = resultado.numero;
+                    this.loteBusqueda = resultado.numero;
+                    this.lotesSyncMessage = '';
+
+                    const sincronizacion = await this.sincronizarLotes(false);
+
+                    if (!sincronizacion || sincronizacion.offline) {
+                        this.loteMensaje = 'Lote guardado en este dispositivo; se sincronizará cuando haya conexión.';
+                    } else if (sincronizacion.authFailed) {
+                        this.loteMensaje = 'Lote guardado en este dispositivo; vuelva a iniciar sesión para sincronizarlo.';
+                    } else if (sincronizacion.failed > 0 || this.lotesPendientes > 0) {
+                        this.loteMensaje = 'Lote guardado; quedó pendiente de sincronizar y se reintentará automáticamente.';
+                    } else {
+                        this.loteMensaje = 'Lote registrado y sincronizado.';
+                    }
+                },
+
+                async eliminarLote(lote) {
+                    this.loteError = '';
+                    this.loteMensaje = '';
+
+                    if (!window.OfflineLotes) {
+                        this.loteError = 'El catálogo de lotes offline no está disponible.';
+                        return;
+                    }
+
+                    if (typeof window.confirm === 'function' && !window.confirm('¿Eliminar el lote ' + lote + '?')) {
+                        return;
+                    }
+
+                    const resultado = window.OfflineLotes.eliminar(lote);
+
+                    this.aplicarEstadoLotes(resultado);
+
+                    if (!resultado.ok) {
+                        this.loteError = resultado.message || 'No se pudo eliminar el lote.';
+                        return;
+                    }
+
+                    if (this.numeroLote === lote) {
+                        this.numeroLote = '';
+                        this.loteBusqueda = '';
+                    }
+
+                    this.lotesSyncMessage = '';
+
+                    const sincronizacion = await this.sincronizarLotes(false);
+
+                    if (!sincronizacion || sincronizacion.offline) {
+                        this.loteMensaje = 'Lote eliminado en este dispositivo; se sincronizará cuando haya conexión.';
+                    } else if (sincronizacion.authFailed) {
+                        this.loteMensaje = 'Lote eliminado en este dispositivo; vuelva a iniciar sesión para sincronizarlo.';
+                    } else if (sincronizacion.failed > 0 || this.lotesPendientes > 0) {
+                        this.loteMensaje = 'Lote eliminado; quedó pendiente de sincronizar y se reintentará automáticamente.';
+                    } else {
+                        this.loteMensaje = 'Lote eliminado y sincronizado.';
+                    }
                 },
 
                 async refrescarPendientes() {
@@ -343,7 +722,12 @@
                     }
 
                     if (!cuadrilla || !lote) {
-                        this.error = 'Complete el número de cuadrilla y el número de lote.';
+                        this.error = 'Complete el número de cuadrilla y seleccione un lote de la lista.';
+                        return;
+                    }
+
+                    if (!this.lotes.includes(lote)) {
+                        this.error = 'Seleccione un número de lote de la lista.';
                         return;
                     }
 
@@ -419,6 +803,8 @@
                         this.tarjetaValidada = false;
                         this.numeroCuadrilla = '';
                         this.numeroLote = '';
+                        this.loteBusqueda = '';
+                        this.loteListaAbierta = false;
                         this.cedulaInput = '';
                         this.cedulas = [];
                         this.payloadPendiente = '';
@@ -527,6 +913,8 @@
                     this.tarjetaValidada = false;
                     this.numeroCuadrilla = '';
                     this.numeroLote = '';
+                    this.loteBusqueda = '';
+                    this.loteListaAbierta = false;
                     this.cedulaInput = '';
                     this.cedulas = [];
                     this.payloadPendiente = '';

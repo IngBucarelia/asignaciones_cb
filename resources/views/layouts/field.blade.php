@@ -87,6 +87,17 @@
         </header>
 
         <main class="flex-1 px-4 py-4 pb-10">
+            <div id="pwa-update-banner" style="display:none"
+                 class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 shadow-sm">
+                <div class="min-w-0">
+                    <p class="text-sm font-bold">Nueva versión disponible</p>
+                    <p class="mt-0.5 text-xs text-amber-800">Actualice la app para aplicar los cambios.</p>
+                </div>
+                <button type="button" data-pwa-update-button
+                        class="shrink-0 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-amber-950 shadow-sm transition hover:bg-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-600 focus:ring-offset-2 disabled:cursor-wait disabled:opacity-70">
+                    Actualizar app
+                </button>
+            </div>
             @yield('content')
         </main>
     </div>
@@ -275,12 +286,6 @@
             // Almacenamiento no disponible: se ignora.
         }
 
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', function () {
-                navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' }).catch(function () {});
-            });
-        }
-
         // -------------------------------------------------------------------
         // Cierre de sesión (funciona también sin conexión).
         // Sin internet no se puede enviar el POST de logout: el WebAPK mostraría
@@ -397,6 +402,7 @@
     <script src="/js/nfc-service.js?v=14"></script>
     <script src="/js/nfc-encryption.js?v=14"></script>
     <script src="/js/offline-sync.js?v=14"></script>
+    <script src="/js/pwa-update.js?v=16"></script>
     @stack('scripts')
     {{-- Alpine se inserta al final y después de los scripts de la vista para
          garantizar que las funciones x-data ya existan y que no dependa de una

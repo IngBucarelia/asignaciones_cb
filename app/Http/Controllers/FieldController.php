@@ -2,13 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Lote;
 use Illuminate\Contracts\View\View;
 
 class FieldController extends Controller
 {
     public function supervisor(): View
     {
-        return view('field.supervisor');
+        $lotes = Lote::query()
+            ->orderBy('id')
+            ->pluck('numero')
+            ->values()
+            ->all();
+
+        return view('field.supervisor', compact('lotes'));
     }
 
     public function conductor(): View

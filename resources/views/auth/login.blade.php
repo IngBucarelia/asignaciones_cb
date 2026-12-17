@@ -17,6 +17,18 @@
 </head>
 <body class="flex min-h-full items-center justify-center bg-gradient-to-br from-green-50 via-slate-50 to-emerald-100 px-4 py-10">
     <main class="w-full max-w-md">
+        <div id="pwa-update-banner" style="display:none"
+             class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-950 shadow-sm">
+            <div class="min-w-0">
+                <p class="text-sm font-bold">Nueva versión disponible</p>
+                <p class="mt-0.5 text-xs text-amber-800">Actualice la app para aplicar los cambios.</p>
+            </div>
+            <button type="button" data-pwa-update-button
+                    class="shrink-0 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-amber-950 shadow-sm transition hover:bg-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-600 focus:ring-offset-2 disabled:cursor-wait disabled:opacity-70">
+                Actualizar app
+            </button>
+        </div>
+
         <div class="mb-6 text-center">
             <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-green-900 text-3xl shadow-lg shadow-green-900/30">🌴</div>
             <h1 class="text-2xl font-black tracking-tight text-slate-900">Asignaciones</h1>
@@ -477,12 +489,8 @@
             }
         }
 
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', function () {
-                navigator.serviceWorker.register('/service-worker.js', { updateViaCache: 'none' }).catch(function () {});
-            });
-        }
     </script>
+    <script src="/js/pwa-update.js?v=16"></script>
 
     {{-- Alpine se inserta inline (mismo patrón que las vistas de campo) para que
          su carga no dependa de una descarga externa que puede fallar en el túnel
