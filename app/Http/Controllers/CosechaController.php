@@ -17,6 +17,41 @@ class CosechaController extends Controller
      */
     public function index(Request $request): View
     {
+        return view('admin.index', $this->datosPanel($request));
+    }
+
+    /**
+     * Bloque dinámico del panel (totales, carros y paginación) para
+     * actualizarlo en sitio sin recargar la pantalla completa.
+     */
+    public function panel(Request $request): JsonResponse
+    {
+        $datos = $this->datosPanel($request);
+
+        return response()->json([
+            'huella' => $datos['huella'],
+            'html' => view('admin._panel', $datos)->render(),
+        ]);
+    }
+
+    /**
+     * Huella de los registros: cambia cuando entra o se completa una tarjeta.
+     * El panel la consulta para saber si debe refrescar su contenido.
+     */
+    public function estado(): JsonResponse
+    {
+        return response()->json([
+            'huella' => $this->huellaRegistros(),
+        ]);
+    }
+
+    /**
+     * Datos compartidos por la vista completa y por la actualización parcial.
+     *
+     * @return array<string, mixed>
+     */
+    private function datosPanel(Request $request): array
+    {
         $porPagina = (int) $request->input('por_pagina', 100);
 
         if (! in_array($porPagina, [15, 30, 50, 100, 200], true)) {
@@ -144,17 +179,44 @@ class CosechaController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'placa']);
 
-        return view('admin.index', compact(
-            'registros',
-            'totales',
-            'supervisores',
-            'conductores',
-            'resumenSupervisores',
-            'resumenPlacas',
-            'nombresSupervisores',
-            'porPagina',
-            'periodo'
-        ));
+        return [
+            'registros' => $registros,
+            'totales' => $totales,
+            'supervisores' => $supervisores,
+            'conductores' => $conductores,
+            'resumenSupervisores' => $resumenSupervisores,
+            'resumenPlacas' => $resumenPlacas,
+            'nombresSupervisores' => $nombresSupervisores,
+            'porPagina' => $porPagina,
+            'periodo' => $periodo,
+            'huella' => $this->huellaRegistros(),
+        ];
+    }
+
+    /**
+     * Huella estable para detectar cambios en los registros de cosecha.
+     */
+    private function huellaRegistros(): string
+    {
+        $datos = RegistroCosecha::query()
+            ->selectRaw('COUNT(*) as total')
+            ->selectRaw('MAX(id) as ultimo_id')
+            ->selectRaw('MAX(updated_at) as ultima_actualizacion')
+            ->selectRaw('COALESCE(SUM(numero_racimos), 0) as total_racimos')
+            ->selectRaw('COALESCE(SUM(numero_timbos), 0) as total_timbos')
+            ->selectRaw('COALESCE(SUM(peso), 0) as total_peso')
+            ->selectRaw('COALESCE(SUM(CASE WHEN fecha_hora_conductor IS NOT NULL THEN 1 ELSE 0 END), 0) as completados')
+            ->first();
+
+        return hash('sha256', implode('|', [
+            (int) ($datos->total ?? 0),
+            (int) ($datos->ultimo_id ?? 0),
+            (string) ($datos->ultima_actualizacion ?? ''),
+            (int) ($datos->total_racimos ?? 0),
+            (int) ($datos->total_timbos ?? 0),
+            number_format((float) ($datos->total_peso ?? 0), 2, '.', ''),
+            (int) ($datos->completados ?? 0),
+        ]));
     }
 
     /**

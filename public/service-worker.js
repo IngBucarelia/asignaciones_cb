@@ -90,6 +90,11 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
+    // El panel administrativo consulta estado y contenido en vivo: siempre red.
+    if (url.pathname.endsWith('/admin/estado') || url.pathname.endsWith('/admin/panel')) {
+        return;
+    }
+
     if (request.method !== 'GET') {
         return;
     }

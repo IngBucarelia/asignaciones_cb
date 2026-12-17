@@ -46,6 +46,8 @@ Route::middleware(['auth'])->group(function () {
 */
 Route::middleware(['auth', 'role:admin,bascula'])->group(function () {
     Route::get('/admin', [CosechaController::class, 'index'])->name('admin.index');
+    Route::get('/admin/estado', [CosechaController::class, 'estado'])->name('admin.estado');
+    Route::get('/admin/panel', [CosechaController::class, 'panel'])->name('admin.panel');
 });
 
 Route::middleware(['auth', 'role:admin'])
