@@ -10,6 +10,9 @@
 (function (global) {
     'use strict';
 
+    const KEY_HISTORY_KEY = 'nfc_encryption_keys';
+    const MAX_HISTORY_KEYS = 5;
+
     class NfcEncryption {
         constructor() {
             this.cachedKey = null;
@@ -109,23 +112,75 @@
          * Guarda la clave en el dispositivo para reutilizarla sin conexión.
          */
         _cacheKey(keyHex) {
+            const normalized = String(keyHex || '').trim().toLowerCase();
+
+            if (!/^[0-9a-f]{64}$/.test(normalized)) {
+                return;
+            }
+
             try {
-                localStorage.setItem('nfc_encryption_key', keyHex);
+                let history = [];
+
+                try {
+                    const saved = JSON.parse(localStorage.getItem(KEY_HISTORY_KEY) || '[]');
+                    history = Array.isArray(saved) ? saved : [];
+                } catch (error) {
+                    history = [];
+                }
+
+                history = [normalized]
+                    .concat(
+                        history
+                            .map((item) => String(item || '').trim().toLowerCase())
+                            .filter((item) => /^[0-9a-f]{64}$/.test(item) && item !== normalized)
+                    )
+                    .slice(0, MAX_HISTORY_KEYS);
+
+                localStorage.setItem('nfc_encryption_key', normalized);
+                localStorage.setItem(KEY_HISTORY_KEY, JSON.stringify(history));
             } catch (error) {
                 // Almacenamiento no disponible: se ignora.
             }
 
             try {
-                sessionStorage.setItem('nfc_encryption_key', keyHex);
+                sessionStorage.setItem('nfc_encryption_key', normalized);
             } catch (error) {
                 // Almacenamiento no disponible: se ignora.
             }
+        }
+
+        _readKeyHistory() {
+            const keys = [];
+
+            try {
+                const current = localStorage.getItem('nfc_encryption_key');
+                const saved = JSON.parse(localStorage.getItem(KEY_HISTORY_KEY) || '[]');
+
+                [current].concat(Array.isArray(saved) ? saved : []).forEach((item) => {
+                    const normalized = String(item || '').trim().toLowerCase();
+
+                    if (
+                        /^[0-9a-f]{64}$/.test(normalized)
+                        && !keys.includes(normalized)
+                    ) {
+                        keys.push(normalized);
+                    }
+                });
+            } catch (error) {
+                // Sin historial: se usa únicamente la clave activa.
+            }
+
+            return keys.slice(0, MAX_HISTORY_KEYS);
         }
 
         /**
          * Convierte una clave hexadecimal a CryptoKey.
          */
         async _importKey(keyHex) {
+            if (!/^[0-9a-fA-F]{64}$/.test(String(keyHex || ''))) {
+                throw new Error('La clave NFC configurada no tiene 32 bytes válidos.');
+            }
+
             const keyBytes = this._hexToBytes(keyHex);
 
             return crypto.subtle.importKey(
@@ -181,35 +236,55 @@
                 throw new Error('Formato de datos encriptados inválido');
             }
 
-            try {
-                const iv = this._hexToBytes(parts[0]);
-                const tag = this._hexToBytes(parts[1]);
-                const encrypted = this._hexToBytes(parts[2]);
+            const iv = this._hexToBytes(parts[0]);
+            const tag = this._hexToBytes(parts[1]);
+            const encrypted = this._hexToBytes(parts[2]);
 
-                // Concatenar ciphertext + tag como espera Web Crypto
-                const combined = new Uint8Array(encrypted.length + tag.length);
-                combined.set(encrypted, 0);
-                combined.set(tag, encrypted.length);
+            // Concatenar ciphertext + tag como espera Web Crypto.
+            const combined = new Uint8Array(encrypted.length + tag.length);
+            combined.set(encrypted, 0);
+            combined.set(tag, encrypted.length);
 
-                const key = await this.getMasterKey();
+            const candidateKeys = [await this.getMasterKey()];
 
-                const decrypted = await crypto.subtle.decrypt(
-                    { name: 'AES-GCM', iv: iv },
-                    key,
-                    combined
-                );
-
-                return new TextDecoder().decode(decrypted);
-            } catch (error) {
-                throw new Error('Error al desencriptar datos NFC (posible corrupción o manipulación): ' + error.message);
+            for (const keyHex of this._readKeyHistory()) {
+                try {
+                    candidateKeys.push(await this._importKey(keyHex));
+                } catch (error) {
+                    // Una clave histórica inválida no bloquea las demás.
+                }
             }
+
+            for (const key of candidateKeys) {
+                try {
+                    const decrypted = await crypto.subtle.decrypt(
+                        { name: 'AES-GCM', iv: iv },
+                        key,
+                        combined
+                    );
+
+                    return new TextDecoder().decode(decrypted);
+                } catch (error) {
+                    // Probar la siguiente clave conocida antes de rechazar.
+                }
+            }
+
+            throw new Error(
+                'Ninguna clave NFC disponible pudo desencriptar la tarjeta.'
+            );
         }
 
         /**
          * Verifica si un payload está encriptado.
          */
         isEncrypted(payload) {
-            return payload.includes(':') && (payload.match(/:/g) || []).length === 2;
+            const parts = String(payload || '').split(':');
+
+            return parts.length === 3
+                && /^[0-9a-fA-F]{24}$/.test(parts[0])
+                && /^[0-9a-fA-F]{32}$/.test(parts[1])
+                && /^[0-9a-fA-F]+$/.test(parts[2])
+                && parts[2].length % 2 === 0;
         }
 
         /**

@@ -22,20 +22,23 @@ class NfcEncryptionService
      */
     public static function getMasterKey(): string
     {
-        // Intentar obtener del caché primero
-        $cached = Cache::get(self::KEY_CACHE);
-        if ($cached) {
-            return $cached;
-        }
+        // La configuración es la fuente de verdad. El caché anterior no debe
+        // reemplazar una clave válida desplegada en el entorno.
+        $configKey = self::normalizeKey(config('app.nfc_encryption_key'));
 
-        // Si no existe, intentar obtener del archivo de configuración
-        $configKey = config('app.nfc_encryption_key');
-        if ($configKey && $configKey !== 'null') {
+        if ($configKey !== null) {
             Cache::put(self::KEY_CACHE, $configKey, now()->addDays(365));
+
             return $configKey;
         }
 
-        // Generar nueva clave
+        $cached = self::normalizeKey(Cache::get(self::KEY_CACHE));
+
+        if ($cached !== null) {
+            return $cached;
+        }
+
+        // Generar una clave solo durante una configuración inicial.
         $newKey = bin2hex(random_bytes(32)); // 256 bits = 64 caracteres hex
         
         // Guardar en caché
@@ -59,6 +62,15 @@ class NfcEncryptionService
         }
 
         return $newKey;
+    }
+
+    private static function normalizeKey(mixed $key): ?string
+    {
+        $normalized = strtolower(trim((string) $key));
+
+        return preg_match('/^[0-9a-f]{64}$/', $normalized) === 1
+            ? $normalized
+            : null;
     }
 
     /**

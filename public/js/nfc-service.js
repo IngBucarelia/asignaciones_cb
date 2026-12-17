@@ -80,7 +80,7 @@
          */
         async read() {
             if (this.hasUsbAdapter()) {
-                return this._normalizeRaw(await this.usbAdapter.read());
+                return this._decodePayload(await this.usbAdapter.read());
             }
 
             if (!NfcService.isWebNfcSupported()) {
@@ -94,6 +94,8 @@
             const timeout = setTimeout(() => controller.abort(), this.scanTimeoutMs);
 
             return new Promise((resolve, reject) => {
+                let reading = false;
+
                 const cleanup = () => {
                     clearTimeout(timeout);
                     try {
@@ -109,19 +111,17 @@
                 };
 
                 const onReading = async (event) => {
+                    if (reading) {
+                        return;
+                    }
+
+                    reading = true;
+
                     try {
-                        let payload = this._extractText(event.message);
-                        
-                        // Desencriptar si está encriptado
-                        if (window.nfcEncryption && window.nfcEncryption.isEncrypted(payload)) {
-                            try {
-                                payload = await window.nfcEncryption.decrypt(payload);
-                            } catch (decryptError) {
-                                console.warn('No se pudo desencriptar el payload:', decryptError);
-                                // Continuar con el payload encriptado como fallback
-                            }
-                        }
-                        
+                        const payload = await this._decodePayload(
+                            this._extractText(event.message)
+                        );
+
                         cleanup();
                         resolve(payload);
                     } catch (error) {
@@ -387,6 +387,49 @@
                 .split(',')
                 .map((value) => value.trim())
                 .filter((value) => value.length > 0);
+        }
+
+        _looksEncryptedPayload(payload) {
+            const parts = String(payload || '').split(':');
+
+            return parts.length === 3
+                && /^[0-9a-fA-F]{24}$/.test(parts[0])
+                && /^[0-9a-fA-F]{32}$/.test(parts[1])
+                && /^[0-9a-fA-F]+$/.test(parts[2])
+                && parts[2].length % 2 === 0;
+        }
+
+        async _decodePayload(value) {
+            const raw = this._normalizeRaw(value);
+
+            if (!this._looksEncryptedPayload(raw)) {
+                return raw;
+            }
+
+            if (
+                !global.nfcEncryption
+                || typeof global.nfcEncryption.decrypt !== 'function'
+            ) {
+                throw new NdefError(
+                    'La tarjeta está cifrada, pero el lector no tiene disponible la actualización de seguridad. Actualice la app y vuelva a escanearla.'
+                );
+            }
+
+            try {
+                const decoded = this._normalizeRaw(
+                    await global.nfcEncryption.decrypt(raw)
+                );
+
+                if (decoded === '0') {
+                    throw new Error('payload vacío');
+                }
+
+                return decoded;
+            } catch (error) {
+                throw new NdefError(
+                    'No se pudo desencriptar la tarjeta. Conserve la tarjeta, actualice la app y vuelva a intentarlo.'
+                );
+            }
         }
 
         _extractText(message) {

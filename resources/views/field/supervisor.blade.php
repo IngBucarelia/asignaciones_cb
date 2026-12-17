@@ -322,7 +322,9 @@
     <script>
         function supervisorApp() {
             return {
-                userId: {{ auth()->id() }},
+                userId: window.__campoUser && window.__campoUser.id
+                    ? window.__campoUser.id
+                    : {{ auth()->id() }},
                 cargando: false,
                 tarjetaValidada: false,
                 numeroCuadrilla: '',

@@ -491,7 +491,7 @@
         }
 
     </script>
-    <script src="/js/pwa-update.js?v=16"></script>
+    <script src="/js/pwa-update.js?v=17"></script>
 
     {{-- Alpine se inserta inline (mismo patrón que las vistas de campo) para que
          su carga no dependa de una descarga externa que puede fallar en el túnel

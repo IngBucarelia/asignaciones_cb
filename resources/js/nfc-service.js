@@ -76,10 +76,11 @@
 
         /**
          * Lee una tarjeta y devuelve el texto NDEF normalizado.
+         * Si los datos están encriptados, los desencripta automáticamente.
          */
         async read() {
             if (this.hasUsbAdapter()) {
-                return this._normalizeRaw(await this.usbAdapter.read());
+                return this._decodePayload(await this.usbAdapter.read());
             }
 
             if (!NfcService.isWebNfcSupported()) {
@@ -93,6 +94,8 @@
             const timeout = setTimeout(() => controller.abort(), this.scanTimeoutMs);
 
             return new Promise((resolve, reject) => {
+                let reading = false;
+
                 const cleanup = () => {
                     clearTimeout(timeout);
                     try {
@@ -107,9 +110,18 @@
                     }
                 };
 
-                const onReading = (event) => {
+                const onReading = async (event) => {
+                    if (reading) {
+                        return;
+                    }
+
+                    reading = true;
+
                     try {
-                        const payload = this._extractText(event.message);
+                        const payload = await this._decodePayload(
+                            this._extractText(event.message)
+                        );
+
                         cleanup();
                         resolve(payload);
                     } catch (error) {
@@ -359,11 +371,65 @@
             return new TextEncoder().encode(String(value)).length;
         }
 
+        /**
+         * Tamaño estimado, en bytes, que ocupará el payload una vez encriptado
+         * (formato iv:tag:ciphertext en hexadecimal). Debe usarse para validar
+         * la capacidad real de la tarjeta antes de escribir.
+         */
+        static estimateEncryptedByteLength(value) {
+            // iv(12B) + tag(16B) en hex = 24 + 32 caracteres,
+            // 2 separadores ':' y el ciphertext en hex = 2 * tamaño original.
+            return 58 + 2 * NfcService.byteLength(value);
+        }
+
         _splitCedulas(csv) {
             return String(csv || '')
                 .split(',')
                 .map((value) => value.trim())
                 .filter((value) => value.length > 0);
+        }
+
+        _looksEncryptedPayload(payload) {
+            const parts = String(payload || '').split(':');
+
+            return parts.length === 3
+                && /^[0-9a-fA-F]{24}$/.test(parts[0])
+                && /^[0-9a-fA-F]{32}$/.test(parts[1])
+                && /^[0-9a-fA-F]+$/.test(parts[2])
+                && parts[2].length % 2 === 0;
+        }
+
+        async _decodePayload(value) {
+            const raw = this._normalizeRaw(value);
+
+            if (!this._looksEncryptedPayload(raw)) {
+                return raw;
+            }
+
+            if (
+                !global.nfcEncryption
+                || typeof global.nfcEncryption.decrypt !== 'function'
+            ) {
+                throw new NdefError(
+                    'La tarjeta está cifrada, pero el lector no tiene disponible la actualización de seguridad. Actualice la app y vuelva a escanearla.'
+                );
+            }
+
+            try {
+                const decoded = this._normalizeRaw(
+                    await global.nfcEncryption.decrypt(raw)
+                );
+
+                if (decoded === '0') {
+                    throw new Error('payload vacío');
+                }
+
+                return decoded;
+            } catch (error) {
+                throw new NdefError(
+                    'No se pudo desencriptar la tarjeta. Conserve la tarjeta, actualice la app y vuelva a intentarlo.'
+                );
+            }
         }
 
         _extractText(message) {

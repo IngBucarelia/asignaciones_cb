@@ -220,7 +220,9 @@
     <script>
         function conductorApp() {
             return {
-                conductorId: {{ auth()->id() }},
+                conductorId: window.__campoUser && window.__campoUser.id
+                    ? window.__campoUser.id
+                    : {{ auth()->id() }},
                 cargando: false,
                 tarjetaValidada: false,
                 datos: null,

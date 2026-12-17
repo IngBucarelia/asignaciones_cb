@@ -26,6 +26,7 @@
     const USER_KEY = 'nfc_user';
     const API_PATH = '/api/cosechas/registrar';
     const REQUEST_TIMEOUT_MS = 20000;
+    const DB_OPEN_TIMEOUT_MS = 3000;
 
     let syncing = false;
     let resyncRequested = false;
@@ -54,6 +55,11 @@
             }
 
             const request = indexedDB.open(DB_NAME, DB_VERSION);
+            let settled = false;
+            const timeoutId = global.setTimeout(() => {
+                settled = true;
+                reject(new Error('IndexedDB no respondió a tiempo.'));
+            }, DB_OPEN_TIMEOUT_MS);
 
             request.onupgradeneeded = () => {
                 const db = request.result;
@@ -64,8 +70,33 @@
                 }
             };
 
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error);
+            request.onblocked = () => {
+                if (!settled) {
+                    settled = true;
+                    global.clearTimeout(timeoutId);
+                    reject(new Error('IndexedDB está bloqueado por otra pestaña.'));
+                }
+            };
+
+            request.onsuccess = () => {
+                global.clearTimeout(timeoutId);
+
+                if (settled) {
+                    request.result.close();
+                    return;
+                }
+
+                settled = true;
+                resolve(request.result);
+            };
+            request.onerror = () => {
+                global.clearTimeout(timeoutId);
+
+                if (!settled) {
+                    settled = true;
+                    reject(request.error || new Error('No se pudo abrir IndexedDB.'));
+                }
+            };
         });
     }
 
@@ -180,28 +211,35 @@
     }
 
     /**
-     * Encola un registro para sincronizarlo después. Si IndexedDB no está
-     * disponible, usa localStorage como respaldo para no perder el dato.
+     * Encola primero en localStorage para confirmar el guardado sin esperar a
+     * IndexedDB. Si el almacenamiento principal no está disponible, conserva
+     * IndexedDB como compatibilidad para navegadores antiguos.
      */
     function enqueue(payload) {
         const registro = Object.assign({}, payload, {
             created_at: new Date().toISOString(),
         });
 
+        let fallbackError = null;
+
+        try {
+            enqueueFallback(registro);
+
+            return Promise.resolve(registro);
+        } catch (error) {
+            fallbackError = error;
+        }
+
         return withStore('readwrite', (store) => store.put(registro))
             .then(() => registro)
             .catch((indexedDbError) => {
-                try {
-                    return enqueueFallback(registro);
-                } catch (fallbackError) {
-                    const storageError = new Error(
-                        'No se pudo guardar el registro en la cola local: '
-                        + (fallbackError.message || indexedDbError.message || 'almacenamiento no disponible')
-                    );
-                    storageError.code = 'queue_storage';
+                const storageError = new Error(
+                    'No se pudo guardar el registro en la cola local: '
+                    + (fallbackError.message || indexedDbError.message || 'almacenamiento no disponible')
+                );
+                storageError.code = 'queue_storage';
 
-                    throw storageError;
-                }
+                throw storageError;
             });
     }
 
@@ -217,7 +255,7 @@
             fallbackItems = null;
         }
 
-        return withStore('readonly', (store) => store.getAll())
+        const indexedDbRead = withStore('readonly', (store) => store.getAll())
             .then((items) => mergeRecords(items || [], fallbackItems || []))
             .catch((indexedDbError) => {
                 if (fallbackItems !== null) {
@@ -231,6 +269,17 @@
 
                 throw storageError;
             });
+
+        if (fallbackItems && fallbackItems.length > 0) {
+            return Promise.race([
+                indexedDbRead,
+                new Promise((resolve) => {
+                    global.setTimeout(() => resolve(fallbackItems), 500);
+                }),
+            ]);
+        }
+
+        return indexedDbRead;
     }
 
     /**
@@ -241,15 +290,15 @@
         let fallbackError = null;
 
         try {
-            await withStore('readwrite', (store) => store.delete(batchUuid));
-        } catch (error) {
-            indexedDbError = error;
-        }
-
-        try {
             removeFallback(batchUuid);
         } catch (error) {
             fallbackError = error;
+        }
+
+        try {
+            await withStore('readwrite', (store) => store.delete(batchUuid));
+        } catch (error) {
+            indexedDbError = error;
         }
 
         if (indexedDbError && fallbackError) {

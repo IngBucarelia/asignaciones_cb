@@ -159,7 +159,7 @@
             procesarLogout();
         })();
     </script>
-    <script src="/js/pwa-update.js?v=16"></script>
+    <script src="/js/pwa-update.js?v=17"></script>
     @stack('scripts')
 </body>
 </html>

@@ -267,11 +267,27 @@
         @if (session('nfc_api_token'))
             localStorage.setItem('nfc_api_token', @json(session('nfc_api_token')));
         @endif
-        localStorage.setItem('nfc_user', {{ Illuminate\Support\Js::from([
+        var usuarioServidorCampo = {{ Illuminate\Support\Js::from([
             'id' => auth()->id(),
             'name' => auth()->user()->name,
             'role' => auth()->user()->role,
-        ]) }});
+        ]) }};
+        var usuarioLocalCampo = null;
+
+        try {
+            usuarioLocalCampo = JSON.parse(localStorage.getItem('nfc_user') || 'null');
+        } catch (error) {
+            usuarioLocalCampo = null;
+        }
+
+        window.__campoUser = navigator.onLine === false
+            && usuarioLocalCampo
+            && usuarioLocalCampo.id
+            && usuarioLocalCampo.role
+            ? usuarioLocalCampo
+            : usuarioServidorCampo;
+
+        localStorage.setItem('nfc_user', JSON.stringify(window.__campoUser));
 
         // Clave de encriptación embebida por el servidor para que la escritura
         // y lectura de tarjetas funcione sin conexión (sin depender de /api).
@@ -279,7 +295,28 @@
 
         try {
             if (window.__nfcEncryptionKey) {
+                var claveNfcActual = String(window.__nfcEncryptionKey).trim().toLowerCase();
+                var clavesNfcGuardadas = [];
+
+                try {
+                    clavesNfcGuardadas = JSON.parse(localStorage.getItem('nfc_encryption_keys') || '[]');
+                } catch (error) {
+                    clavesNfcGuardadas = [];
+                }
+
+                var claveNfcAnterior = String(localStorage.getItem('nfc_encryption_key') || '').trim().toLowerCase();
+                var historialNfc = [claveNfcActual];
+
+                [claveNfcAnterior].concat(Array.isArray(clavesNfcGuardadas) ? clavesNfcGuardadas : []).forEach(function (clave) {
+                    var normalizada = String(clave || '').trim().toLowerCase();
+
+                    if (/^[0-9a-f]{64}$/.test(normalizada) && historialNfc.indexOf(normalizada) === -1) {
+                        historialNfc.push(normalizada);
+                    }
+                });
+
                 localStorage.setItem('nfc_encryption_key', window.__nfcEncryptionKey);
+                localStorage.setItem('nfc_encryption_keys', JSON.stringify(historialNfc.slice(0, 5)));
                 sessionStorage.setItem('nfc_encryption_key', window.__nfcEncryptionKey);
             }
         } catch (error) {
@@ -401,10 +438,10 @@
         })();
     </script>
     <script src="/js/offline-auth.js?v=14"></script>
-    <script src="/js/nfc-service.js?v=14"></script>
-    <script src="/js/nfc-encryption.js?v=14"></script>
-    <script src="/js/offline-sync.js?v=15"></script>
-    <script src="/js/pwa-update.js?v=16"></script>
+    <script src="/js/nfc-service.js?v=15"></script>
+    <script src="/js/nfc-encryption.js?v=15"></script>
+    <script src="/js/offline-sync.js?v=16"></script>
+    <script src="/js/pwa-update.js?v=17"></script>
     @stack('scripts')
     {{-- Alpine se inserta al final y después de los scripts de la vista para
          garantizar que las funciones x-data ya existan y que no dependa de una
