@@ -11,7 +11,7 @@
                     <h2 class="text-lg font-black leading-tight text-slate-900">Recolección en campo</h2>
                     <p class="mt-1 text-sm text-slate-600">
                         Escanee la tarjeta programada por el supervisor, elija si es por malla
-                        o por timbos, registre la cantidad y los kilos de fruta, y guarde los
+                        o por racimos, registre la cantidad y los kilos de fruta, y guarde los
                         datos nuevamente en la tarjeta.
                     </p>
                 </div>
@@ -102,13 +102,13 @@
                                    :class="tipo === 'timbo' ? 'border-amber-500 bg-amber-50 text-amber-800' : 'border-slate-300 bg-white text-slate-600'">
                                 <input type="radio" name="tipo" value="timbo" x-model="tipo"
                                        class="h-4 w-4 text-amber-600 focus:ring-amber-500">
-                                Por timbos
+                                Por racimos
                             </label>
                         </div>
                     </div>
 
                     <div class="mt-4 grid gap-4 sm:grid-cols-2">
-                        <div x-show="tipo === 'malla'" x-cloak>
+                        <div>
                             <label for="numero_racimos" class="mb-1 block text-sm font-semibold text-slate-700">
                                 Número de racimos <span class="text-red-600">*</span>
                             </label>
@@ -126,7 +126,7 @@
                                    class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm shadow-sm outline-none transition focus:border-amber-600 focus:ring-2 focus:ring-amber-600/30">
                         </div>
 
-                        <div>
+                        <div x-show="tipo === 'malla'" x-cloak>
                             <label for="peso" class="mb-1 block text-sm font-semibold text-slate-700">
                                 Kilos de fruta (kg) <span class="text-red-600">*</span>
                             </label>
@@ -352,17 +352,17 @@
                     const peso = Number.parseFloat(pesoNormalizado);
                     const placaValue = String(this.placa || '').trim();
 
-                    if (tipo === 'malla') {
-                        if (!Number.isFinite(racimos) || racimos <= 0) {
-                            this.error = 'Escriba un número de racimos válido (mayor que cero).';
-                            return;
-                        }
-                    } else if (!Number.isFinite(timbos) || timbos <= 0) {
+                    if (!Number.isFinite(racimos) || racimos <= 0) {
+                        this.error = 'Escriba un número de racimos válido (mayor que cero).';
+                        return;
+                    }
+
+                    if (tipo === 'timbo' && (!Number.isFinite(timbos) || timbos <= 0)) {
                         this.error = 'Escriba un número de timbos válido (mayor que cero).';
                         return;
                     }
 
-                    if (!Number.isFinite(peso) || peso <= 0) {
+                    if (tipo === 'malla' && (!Number.isFinite(peso) || peso <= 0)) {
                         this.error = 'Escriba un peso válido en kilogramos (mayor que cero).';
                         return;
                     }
@@ -372,8 +372,9 @@
                         return;
                     }
 
-                    const numeroRacimos = tipo === 'malla' ? racimos : 0;
+                    const numeroRacimos = racimos;
                     const numeroTimbos = tipo === 'timbo' ? timbos : 0;
+                    const pesoFinal = tipo === 'malla' ? peso : 0;
                     const fechaHoraConductor = window.NfcService.formatLocalDateTime(new Date());
 
                     // Datos para el panel administrativo. Se envían (o se
@@ -390,7 +391,7 @@
                         tipo: tipo,
                         numero_racimos: numeroRacimos,
                         numero_timbos: numeroTimbos,
-                        peso: peso,
+                        peso: pesoFinal,
                         placa: placaValue,
                         fecha_hora_conductor: fechaHoraConductor,
                     };
@@ -398,7 +399,7 @@
                     const payload = window.NfcService.buildState2(this.datos, {
                         conductorId: this.conductorId,
                         numeroRacimos: numeroRacimos,
-                        peso: peso.toFixed(2),
+                        peso: pesoFinal.toFixed(2),
                         tipo: tipo,
                         numeroTimbos: numeroTimbos,
                         fechaHoraConductor: fechaHoraConductor,
