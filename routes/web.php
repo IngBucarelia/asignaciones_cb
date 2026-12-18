@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Admin\CortadorController as AdminCortadorController;
+use App\Http\Controllers\Admin\LoteController as AdminLoteController;
 use App\Http\Controllers\Admin\UsuarioController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CosechaController;
@@ -57,4 +59,16 @@ Route::middleware(['auth', 'role:admin'])
         Route::resource('usuarios', UsuarioController::class)
             ->except(['show'])
             ->parameters(['usuarios' => 'usuario']);
+
+        Route::prefix('lotes')->name('lotes.')->group(function () {
+            Route::get('/', [AdminLoteController::class, 'index'])->name('index');
+            Route::post('/', [AdminLoteController::class, 'store'])->name('store');
+            Route::patch('/{lote}/estado', [AdminLoteController::class, 'estado'])->name('estado');
+        });
+
+        Route::prefix('cortadores')->name('cortadores.')->group(function () {
+            Route::get('/', [AdminCortadorController::class, 'index'])->name('index');
+            Route::post('/', [AdminCortadorController::class, 'store'])->name('store');
+            Route::patch('/{cortador}/estado', [AdminCortadorController::class, 'estado'])->name('estado');
+        });
     });

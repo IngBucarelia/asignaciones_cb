@@ -23,6 +23,8 @@ class CortadorController extends Controller
 
     /**
      * Registra un cortador. Es idempotente para reintentos de la cola offline.
+     * Si la cédula existe pero está inactiva no se reactiva desde campo: el
+     * administrador controla la reactivación.
      */
     public function store(Request $request): JsonResponse
     {
@@ -48,7 +50,7 @@ class CortadorController extends Controller
 
         $cortador = Cortador::query()->firstOrCreate(
             ['cedula' => $cedula],
-            ['nombre' => $nombre]
+            ['nombre' => $nombre, 'activo' => true]
         );
 
         return response()->json([
@@ -63,8 +65,9 @@ class CortadorController extends Controller
     }
 
     /**
-     * Elimina un cortador del catálogo. Si ya no existe también responde OK,
-     * porque la cola offline puede reintentar la operación.
+     * Desactiva un cortador del catálogo. Si ya no existe o ya estaba inactivo
+     * también responde OK, porque la cola offline puede reintentar la operación.
+     * El registro no se elimina para conservar la trazabilidad histórica.
      */
     public function destroy(Request $request): JsonResponse
     {
@@ -80,25 +83,28 @@ class CortadorController extends Controller
             ]);
         }
 
-        $eliminados = Cortador::query()
+        $desactivados = Cortador::query()
             ->where('cedula', $cedula)
-            ->delete();
+            ->where('activo', true)
+            ->update(['activo' => false]);
 
         return response()->json([
             'ok' => true,
-            'eliminado' => $eliminados > 0,
+            'eliminado' => $desactivados > 0,
+            'desactivado' => $desactivados > 0,
             'cortadores' => $this->listado(),
         ]);
     }
 
     /**
-     * Lista ordenada de cortadores del catálogo.
+     * Lista ordenada de cortadores activos del catálogo.
      *
      * @return list<array{cedula: string, nombre: string}>
      */
     private function listado(): array
     {
         return Cortador::query()
+            ->activos()
             ->orderBy('id')
             ->get(['cedula', 'nombre'])
             ->map(fn (Cortador $cortador) => [

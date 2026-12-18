@@ -23,6 +23,8 @@ class LoteController extends Controller
 
     /**
      * Registra un lote. Es idempotente para reintentos de la cola offline.
+     * Si el lote existe pero está inactivo no se reactiva desde campo: el
+     * administrador controla la reactivación.
      */
     public function store(Request $request): JsonResponse
     {
@@ -44,9 +46,10 @@ class LoteController extends Controller
             ]);
         }
 
-        $lote = Lote::query()->firstOrCreate([
-            'numero' => $numero,
-        ]);
+        $lote = Lote::query()->firstOrCreate(
+            ['numero' => $numero],
+            ['activo' => true]
+        );
 
         return response()->json([
             'ok' => true,
@@ -57,8 +60,9 @@ class LoteController extends Controller
     }
 
     /**
-     * Elimina un lote del catálogo. Si ya no existe también responde OK,
-     * porque la cola offline puede reintentar la operación.
+     * Desactiva un lote del catálogo. Si ya no existe o ya estaba inactivo
+     * también responde OK, porque la cola offline puede reintentar la operación.
+     * El registro no se elimina para conservar la trazabilidad histórica.
      */
     public function destroy(Request $request): JsonResponse
     {
@@ -74,25 +78,28 @@ class LoteController extends Controller
             ]);
         }
 
-        $eliminados = Lote::query()
+        $desactivados = Lote::query()
             ->where('numero', $numero)
-            ->delete();
+            ->where('activo', true)
+            ->update(['activo' => false]);
 
         return response()->json([
             'ok' => true,
-            'eliminado' => $eliminados > 0,
+            'eliminado' => $desactivados > 0,
+            'desactivado' => $desactivados > 0,
             'lotes' => $this->listado(),
         ]);
     }
 
     /**
-     * Lista ordenada de números de lote.
+     * Lista ordenada de números de lote activos.
      *
      * @return list<string>
      */
     private function listado(): array
     {
         return Lote::query()
+            ->activos()
             ->orderBy('id')
             ->pluck('numero')
             ->values()

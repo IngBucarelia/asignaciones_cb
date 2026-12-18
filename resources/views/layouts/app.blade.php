@@ -31,6 +31,14 @@
                     Registros
                 </a>
                 @if (auth()->user()->isAdmin())
+                    <a href="{{ route('admin.lotes.index') }}"
+                       class="rounded-lg px-3 py-2 font-medium transition {{ request()->routeIs('admin.lotes.*') ? 'bg-white/15 text-white' : 'text-green-100 hover:bg-white/10' }}">
+                        Lotes
+                    </a>
+                    <a href="{{ route('admin.cortadores.index') }}"
+                       class="rounded-lg px-3 py-2 font-medium transition {{ request()->routeIs('admin.cortadores.*') ? 'bg-white/15 text-white' : 'text-green-100 hover:bg-white/10' }}">
+                        Cortadores
+                    </a>
                     <a href="{{ route('admin.usuarios.index') }}"
                        class="rounded-lg px-3 py-2 font-medium transition {{ request()->routeIs('admin.usuarios.*') ? 'bg-white/15 text-white' : 'text-green-100 hover:bg-white/10' }}">
                         Usuarios
