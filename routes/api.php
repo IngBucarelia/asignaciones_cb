@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\CortadorController;
 use App\Http\Controllers\CosechaController;
 use App\Http\Controllers\LoteController;
 use App\Http\Controllers\NfcEncryptionController;
@@ -43,6 +44,15 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('/', [LoteController::class, 'index'])->name('index');
             Route::post('/', [LoteController::class, 'store'])->name('store');
             Route::post('/eliminar', [LoteController::class, 'destroy'])->name('destroy');
+        });
+
+    Route::middleware('role:supervisor')
+        ->prefix('cortadores')
+        ->name('api.cortadores.')
+        ->group(function () {
+            Route::get('/', [CortadorController::class, 'index'])->name('index');
+            Route::post('/', [CortadorController::class, 'store'])->name('store');
+            Route::post('/eliminar', [CortadorController::class, 'destroy'])->name('destroy');
         });
 
     Route::patch('/conductores/placa', function (Request $request) {

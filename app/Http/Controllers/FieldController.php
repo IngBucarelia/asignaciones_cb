@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Cortador;
 use App\Models\Lote;
 use Illuminate\Contracts\View\View;
 
@@ -15,7 +16,17 @@ class FieldController extends Controller
             ->values()
             ->all();
 
-        return view('field.supervisor', compact('lotes'));
+        $cortadores = Cortador::query()
+            ->orderBy('id')
+            ->get(['cedula', 'nombre'])
+            ->map(fn (Cortador $cortador) => [
+                'cedula' => $cortador->cedula,
+                'nombre' => $cortador->nombre,
+            ])
+            ->values()
+            ->all();
+
+        return view('field.supervisor', compact('lotes', 'cortadores'));
     }
 
     public function conductor(): View

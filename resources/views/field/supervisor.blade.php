@@ -10,7 +10,7 @@
                     <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-green-700">Etapa 1</p>
                     <h2 class="text-lg font-black leading-tight text-slate-900">Programación de tarjeta</h2>
                     <p class="mt-1 text-sm text-slate-600">
-                        Registre cuadrilla, lote y cédulas de cortadores. Los datos se escriben
+                        Registre cuadrilla, lote y cortadores. Los datos se escriben
                         directamente en la tarjeta NFC; no se requiere internet. Si hay conexión,
                         el registro también aparece en el panel administrativo como pendiente.
                     </p>
@@ -43,6 +43,30 @@
             </p>
             <p x-show="lotesSyncMessage" x-cloak
                class="mt-2 text-xs font-semibold text-slate-500" x-text="lotesSyncMessage"></p>
+        </section>
+
+        {{-- Catálogo de cortadores: disponible sin leer tarjeta y sin conexión --}}
+        <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div class="flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-400">Cortadores</p>
+                    <p class="mt-1 text-sm font-bold text-slate-900">Catálogo de cortadores</p>
+                    <p class="mt-1 text-xs text-slate-500">
+                        Disponible sin conexión. Los cambios se guardan en el dispositivo y se
+                        sincronizan cuando recupere internet.
+                    </p>
+                </div>
+                <button type="button" @click="abrirModalCortadores()"
+                        class="shrink-0 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-slate-800">
+                    Registrar nuevo cortador
+                </button>
+            </div>
+            <p x-show="cortadoresPendientes > 0" x-cloak
+               class="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+                <span x-text="cortadoresPendientes"></span> cambio(s) de cortadores pendientes de sincronizar.
+            </p>
+            <p x-show="cortadoresSyncMessage" x-cloak
+               class="mt-2 text-xs font-semibold text-slate-500" x-text="cortadoresSyncMessage"></p>
         </section>
 
         <div x-show="exito" x-cloak class="rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-semibold text-green-800" x-text="exito"></div>
@@ -144,24 +168,61 @@
                     </div>
                 </div>
 
-                <div class="mt-4">
-                    <label for="cedula_cortador" class="mb-1 block text-sm font-semibold text-slate-700">
-                        Cédulas de cortadores <span class="text-red-600">*</span>
+                <div class="mt-4" @click.outside="cortadorListaAbierta = false">
+                    <label for="cortador_select" class="mb-1 block text-sm font-semibold text-slate-700">
+                        Cortadores <span class="text-red-600">*</span>
                     </label>
                     <div class="flex gap-2">
-                        <input id="cedula_cortador" x-model="cedulaInput" @keydown.enter.prevent="agregarCedula()"
-                               type="text" inputmode="numeric" maxlength="30" placeholder="Cédula del cortador"
-                               class="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm shadow-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
+                        <div class="relative min-w-0 flex-1">
+                            <input id="cortador_select" x-model="cortadorBusqueda" type="text" maxlength="150"
+                                   @focus="abrirListaCortador($event)"
+                                   @input="alEscribirCortador()"
+                                   @keydown.enter.prevent="agregarCedula()"
+                                   @keydown.escape="cortadorListaAbierta = false"
+                                   placeholder="Buscar y seleccionar cédula" autocomplete="off"
+                                   role="combobox"
+                                   :aria-expanded="cortadorListaAbierta ? 'true' : 'false'"
+                                   aria-controls="lista-cortadores-supervisor"
+                                   class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 pr-10 text-sm shadow-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
+                            <button type="button" x-show="cortadorBusqueda !== '' || cortadorSeleccionado !== ''"
+                                    @click="limpiarCortador()" aria-label="Limpiar cortador seleccionado"
+                                    class="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700">
+                                ×
+                            </button>
+                            <template x-if="cortadorListaAbierta">
+                                <div id="lista-cortadores-supervisor" role="listbox"
+                                     class="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-xl border border-slate-200 bg-white py-1 shadow-xl">
+                                    <template x-for="cortador in cortadoresFiltrados()" :key="cortador.cedula">
+                                        <button type="button" role="option"
+                                                :aria-selected="cortadorSeleccionado === cortador.cedula ? 'true' : 'false'"
+                                                @click="seleccionarCortador(cortador)"
+                                                class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-slate-700 transition hover:bg-green-50"
+                                                :class="cortadorSeleccionado === cortador.cedula ? 'bg-green-50 font-bold text-green-800' : ''">
+                                            <span x-text="cortador.cedula"></span>
+                                            <span x-show="cortadorSeleccionado === cortador.cedula" class="text-xs">✓</span>
+                                        </button>
+                                    </template>
+                                    <p x-show="cortadoresFiltrados().length === 0"
+                                       class="px-4 py-2 text-xs text-slate-400">
+                                        No se encontraron cortadores.
+                                    </p>
+                                </div>
+                            </template>
+                        </div>
                         <button type="button" @click="agregarCedula()"
                                 class="shrink-0 rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white transition hover:bg-slate-800">
                             Agregar
                         </button>
                     </div>
+                    <p x-show="cortadorBusqueda !== '' && cortadorSeleccionado === ''" x-cloak
+                       class="mt-1 text-xs text-slate-500">
+                        Seleccione una cédula de la lista.
+                    </p>
 
                     <div class="mt-3 flex flex-wrap gap-2">
                         <template x-for="(cedula, index) in cedulas" :key="cedula">
-                            <span class="inline-flex items-center gap-1 rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-800 ring-1 ring-green-200">
-                                <span x-text="cedula"></span>
+                            <span class="inline-flex max-w-full min-w-0 items-center gap-1 rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-800 ring-1 ring-green-200">
+                                <span class="break-words" x-text="textoCortador(cedula)"></span>
                                 <button type="button" @click="quitarCedula(index)"
                                         class="ml-1 flex h-4 w-4 items-center justify-center rounded-full bg-green-800 text-[10px] leading-none text-white">
                                     ×
@@ -171,9 +232,10 @@
                     </div>
 
                     <p x-show="cedulas.length === 0" class="mt-2 text-xs text-slate-400">
-                        Aún no hay cédulas agregadas.
+                        Aún no hay cortadores agregados.
                     </p>
                     <p class="mt-2 text-xs text-slate-500">
+                        En la lista solo se muestra la cédula; al agregar verá cédula y nombre.
                         La fecha y hora del supervisor se captura automáticamente al guardar.
                     </p>
                 </div>
@@ -314,11 +376,98 @@
                 </div>
             </div>
         </div>
+
+        {{-- Modal para registrar o eliminar cortadores del catálogo --}}
+        <div x-show="modalCortadores" x-cloak
+             class="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 p-4 sm:items-center">
+            <div class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl" @click.outside="modalCortadores = false">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h3 class="text-lg font-black text-slate-900">Registrar o eliminar cortadores</h3>
+                        <p class="mt-1 text-xs text-slate-500">
+                            Los cambios quedan guardados en este dispositivo y se sincronizan
+                            con el servidor cuando haya conexión.
+                        </p>
+                    </div>
+                    <button type="button" @click="modalCortadores = false" aria-label="Cerrar"
+                            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-lg leading-none text-slate-600 transition hover:bg-slate-200">
+                        ×
+                    </button>
+                </div>
+
+                <div class="mt-4 space-y-3">
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <div>
+                            <label for="nuevo_cortador_cedula" class="mb-1 block text-sm font-semibold text-slate-700">
+                                Cédula
+                            </label>
+                            <input id="nuevo_cortador_cedula" x-model="nuevoCortadorCedula"
+                                   @keydown.enter.prevent="registrarCortador()"
+                                   type="text" inputmode="numeric" maxlength="30" placeholder="Ej. 1096214673"
+                                   autocomplete="off"
+                                   class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm shadow-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
+                        </div>
+                        <div>
+                            <label for="nuevo_cortador_nombre" class="mb-1 block text-sm font-semibold text-slate-700">
+                                Nombre del cortador
+                            </label>
+                            <input id="nuevo_cortador_nombre" x-model="nuevoCortadorNombre"
+                                   @keydown.enter.prevent="registrarCortador()"
+                                   type="text" maxlength="150" placeholder="Nombre y apellidos"
+                                   autocomplete="off"
+                                   class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm shadow-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
+                        </div>
+                    </div>
+                    <button type="button" @click="registrarCortador()"
+                            class="w-full rounded-xl bg-green-800 px-4 py-3 text-sm font-bold text-white transition hover:bg-green-900">
+                        Registrar cortador
+                    </button>
+                    <p x-show="cortadorError" x-cloak class="text-xs font-semibold text-red-700" x-text="cortadorError"></p>
+                    <p x-show="cortadorMensaje" x-cloak class="text-xs font-semibold text-green-700" x-text="cortadorMensaje"></p>
+                </div>
+
+                <div class="mt-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="buscar_cortador_modal" class="text-xs font-semibold text-slate-600">
+                            Cortadores registrados (<span x-text="cortadores.length"></span>)
+                        </label>
+                        <button type="button" x-show="cortadoresPendientes > 0" @click="sincronizarCortadores(true)"
+                                :disabled="sincronizandoCortadores"
+                                class="text-[11px] font-bold text-sky-700 underline disabled:opacity-50">
+                            <span x-show="!sincronizandoCortadores">Sincronizar ahora</span>
+                            <span x-show="sincronizandoCortadores" x-cloak>Sincronizando...</span>
+                        </button>
+                    </div>
+                    <input id="buscar_cortador_modal" x-model="busquedaCortadoresModal" type="text"
+                           placeholder="Buscar por cédula o nombre..." autocomplete="off"
+                           class="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm shadow-sm outline-none transition focus:border-green-600 focus:ring-2 focus:ring-green-600/30">
+                    <div class="mt-2 max-h-56 overflow-auto rounded-xl border border-slate-200">
+                        <template x-for="cortador in cortadoresModalFiltrados()" :key="cortador.cedula">
+                            <div class="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2 last:border-b-0">
+                                <div class="min-w-0">
+                                    <p class="truncate text-sm font-semibold text-slate-700" x-text="cortador.cedula"></p>
+                                    <p class="break-words text-[11px] text-slate-500" x-text="cortador.nombre"></p>
+                                </div>
+                                <button type="button" @click="eliminarCortador(cortador)"
+                                        class="shrink-0 rounded-lg bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-700 transition hover:bg-red-100">
+                                    Eliminar
+                                </button>
+                            </div>
+                        </template>
+                        <p x-show="cortadoresModalFiltrados().length === 0"
+                           class="px-3 py-4 text-center text-xs text-slate-400">
+                            No hay cortadores para mostrar.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 @endsection
 
 @push('scripts')
     <script src="/js/offline-lotes.js?v=15"></script>
+    <script src="/js/offline-cortadores.js?v=19"></script>
     <script>
         function supervisorApp() {
             return {
@@ -340,7 +489,19 @@
                 loteMensaje: '',
                 lotesSyncMessage: '',
                 sincronizandoLotes: false,
-                cedulaInput: '',
+                cortadores: @json($cortadores ?? []),
+                cortadoresPendientes: 0,
+                cortadorBusqueda: '',
+                cortadorSeleccionado: '',
+                cortadorListaAbierta: false,
+                modalCortadores: false,
+                nuevoCortadorCedula: '',
+                nuevoCortadorNombre: '',
+                busquedaCortadoresModal: '',
+                cortadorError: '',
+                cortadorMensaje: '',
+                cortadoresSyncMessage: '',
+                sincronizandoCortadores: false,
                 cedulas: [],
                 error: '',
                 exito: '',
@@ -367,7 +528,12 @@
                         this.aplicarEstadoLotes(event.detail || {});
                     });
 
+                    window.addEventListener('offline-cortadores:updated', (event) => {
+                        this.aplicarEstadoCortadores(event.detail || {});
+                    });
+
                     this.inicializarLotes();
+                    this.inicializarCortadores();
 
                     await this.refrescarPendientes();
 
@@ -622,6 +788,274 @@
                     }
                 },
 
+                inicializarCortadores() {
+                    if (!window.OfflineCortadores) {
+                        this.cortadoresSyncMessage = 'El catálogo de cortadores offline no está disponible.';
+                        return;
+                    }
+
+                    this.aplicarEstadoCortadores(window.OfflineCortadores.cargar(this.cortadores));
+                    window.OfflineCortadores.activarAutoSync();
+                    this.sincronizarCortadores(false);
+                },
+
+                aplicarEstadoCortadores(estado) {
+                    if (Array.isArray(estado.cortadores)) {
+                        this.cortadores = estado.cortadores;
+
+                        const validas = new Set(estado.cortadores.map(
+                            (item) => String(item && item.cedula ? item.cedula : '')
+                        ));
+
+                        if (this.cedulas.length > 0) {
+                            this.cedulas = this.cedulas.filter((cedula) => validas.has(String(cedula)));
+                        }
+
+                        if (this.cortadorSeleccionado && !validas.has(String(this.cortadorSeleccionado))) {
+                            this.cortadorSeleccionado = '';
+                            this.cortadorBusqueda = '';
+                        }
+                    }
+
+                    if (typeof estado.pendientes === 'number') {
+                        this.cortadoresPendientes = estado.pendientes;
+                    }
+                },
+
+                async sincronizarCortadores(mostrarEstado = false) {
+                    if (!window.OfflineCortadores) {
+                        return null;
+                    }
+
+                    this.sincronizandoCortadores = true;
+
+                    try {
+                        const resultado = await window.OfflineCortadores.sincronizar();
+                        this.aplicarEstadoCortadores(resultado);
+
+                        if (resultado.offline) {
+                            if (mostrarEstado) {
+                                this.cortadoresSyncMessage = 'Sin conexión. Los cambios de cortadores quedan guardados en este dispositivo.';
+                            }
+                        } else if (resultado.authFailed) {
+                            if (mostrarEstado) {
+                                this.cortadoresSyncMessage = 'La sesión expiró. Vuelva a iniciar sesión para sincronizar los cortadores.';
+                            }
+                        } else if (resultado.failed > 0) {
+                            if (mostrarEstado) {
+                                this.cortadoresSyncMessage = resultado.failed + ' cambio(s) de cortadores no se pudieron enviar; se reintentará automáticamente.';
+                            }
+                        } else {
+                            this.cortadoresSyncMessage = '';
+
+                            if (mostrarEstado) {
+                                this.cortadorMensaje = 'Cortadores sincronizados.';
+                            }
+                        }
+
+                        return resultado;
+                    } catch (error) {
+                        if (mostrarEstado) {
+                            this.cortadoresSyncMessage = 'No se pudo sincronizar el catálogo de cortadores.';
+                        }
+
+                        return null;
+                    } finally {
+                        this.sincronizandoCortadores = false;
+                    }
+                },
+
+                abrirModalCortadores() {
+                    this.modalCortadores = true;
+                    this.busquedaCortadoresModal = '';
+                    this.cortadorError = '';
+                    this.cortadorMensaje = '';
+                },
+
+                abrirListaCortador(event) {
+                    this.cortadorListaAbierta = true;
+
+                    if (event && event.target && typeof event.target.select === 'function' && this.cortadorBusqueda) {
+                        event.target.select();
+                    }
+                },
+
+                alEscribirCortador() {
+                    this.cortadorListaAbierta = true;
+
+                    const texto = String(this.cortadorBusqueda || '').trim().toLowerCase();
+
+                    if (!this.cortadorSeleccionado || texto !== String(this.cortadorSeleccionado).trim().toLowerCase()) {
+                        this.cortadorSeleccionado = '';
+                    }
+                },
+
+                cortadoresFiltrados() {
+                    const consulta = String(this.cortadorBusqueda || '').trim().toLowerCase();
+                    const lista = Array.isArray(this.cortadores) ? this.cortadores : [];
+
+                    if (!consulta || (this.cortadorSeleccionado && consulta === String(this.cortadorSeleccionado).trim().toLowerCase())) {
+                        return lista;
+                    }
+
+                    return lista.filter((item) => item && (
+                        String(item.cedula || '').toLowerCase().includes(consulta)
+                        || String(item.nombre || '').toLowerCase().includes(consulta)
+                    ));
+                },
+
+                seleccionarCortador(cortador) {
+                    if (!cortador || !cortador.cedula) {
+                        return;
+                    }
+
+                    this.cortadorSeleccionado = String(cortador.cedula);
+                    this.cortadorBusqueda = String(cortador.cedula);
+                    this.cortadorListaAbierta = false;
+                },
+
+                limpiarCortador() {
+                    this.cortadorSeleccionado = '';
+                    this.cortadorBusqueda = '';
+                    this.cortadorListaAbierta = true;
+                },
+
+                cortadorPorCedula(cedula) {
+                    const buscada = String(cedula || '').trim();
+
+                    if (!buscada || !Array.isArray(this.cortadores)) {
+                        return null;
+                    }
+
+                    return this.cortadores.find(
+                        (item) => item && String(item.cedula || '').trim() === buscada
+                    ) || null;
+                },
+
+                textoCortador(cedula) {
+                    const cortador = this.cortadorPorCedula(cedula);
+
+                    if (cortador && cortador.nombre) {
+                        return cortador.cedula + ' - ' + cortador.nombre;
+                    }
+
+                    return String(cedula || '');
+                },
+
+                cortadoresModalFiltrados() {
+                    const consulta = String(this.busquedaCortadoresModal || '').trim().toLowerCase();
+                    const lista = Array.isArray(this.cortadores) ? this.cortadores : [];
+
+                    if (!consulta) {
+                        return lista;
+                    }
+
+                    return lista.filter((item) => item && (
+                        String(item.cedula || '').toLowerCase().includes(consulta)
+                        || String(item.nombre || '').toLowerCase().includes(consulta)
+                    ));
+                },
+
+                async registrarCortador() {
+                    this.cortadorError = '';
+                    this.cortadorMensaje = '';
+
+                    const cedula = String(this.nuevoCortadorCedula || '').replace(/\D/g, '');
+                    const nombre = String(this.nuevoCortadorNombre || '').replace(/\s+/g, ' ').trim();
+
+                    if (!cedula) {
+                        this.cortadorError = 'Escriba una cédula válida (solo números).';
+                        return;
+                    }
+
+                    if (!nombre) {
+                        this.cortadorError = 'Escriba el nombre del cortador.';
+                        return;
+                    }
+
+                    if (!window.OfflineCortadores) {
+                        this.cortadorError = 'El catálogo de cortadores offline no está disponible.';
+                        return;
+                    }
+
+                    const resultado = window.OfflineCortadores.agregar(cedula, nombre);
+
+                    this.aplicarEstadoCortadores(resultado);
+
+                    if (!resultado.ok) {
+                        this.cortadorError = resultado.message || 'No se pudo registrar el cortador.';
+                        return;
+                    }
+
+                    this.nuevoCortadorCedula = '';
+                    this.nuevoCortadorNombre = '';
+                    this.cortadorSeleccionado = resultado.cedula;
+                    this.cortadorBusqueda = resultado.cedula;
+                    this.cortadorListaAbierta = false;
+                    this.cortadoresSyncMessage = '';
+
+                    const sincronizacion = await this.sincronizarCortadores(false);
+
+                    if (!sincronizacion || sincronizacion.offline) {
+                        this.cortadorMensaje = 'Cortador guardado en este dispositivo; se sincronizará cuando haya conexión.';
+                    } else if (sincronizacion.authFailed) {
+                        this.cortadorMensaje = 'Cortador guardado en este dispositivo; vuelva a iniciar sesión para sincronizarlo.';
+                    } else if (sincronizacion.failed > 0 || this.cortadoresPendientes > 0) {
+                        this.cortadorMensaje = 'Cortador guardado; quedó pendiente de sincronizar y se reintentará automáticamente.';
+                    } else {
+                        this.cortadorMensaje = 'Cortador registrado y sincronizado.';
+                    }
+                },
+
+                async eliminarCortador(cortador) {
+                    this.cortadorError = '';
+                    this.cortadorMensaje = '';
+
+                    if (!cortador || !cortador.cedula) {
+                        return;
+                    }
+
+                    if (!window.OfflineCortadores) {
+                        this.cortadorError = 'El catálogo de cortadores offline no está disponible.';
+                        return;
+                    }
+
+                    const cedula = String(cortador.cedula);
+                    const etiqueta = cortador.nombre ? cedula + ' - ' + cortador.nombre : cedula;
+
+                    if (typeof window.confirm === 'function' && !window.confirm('¿Eliminar al cortador ' + etiqueta + '?')) {
+                        return;
+                    }
+
+                    const resultado = window.OfflineCortadores.eliminar(cedula);
+
+                    this.aplicarEstadoCortadores(resultado);
+
+                    if (!resultado.ok) {
+                        this.cortadorError = resultado.message || 'No se pudo eliminar el cortador.';
+                        return;
+                    }
+
+                    if (this.cortadorSeleccionado === cedula) {
+                        this.cortadorSeleccionado = '';
+                        this.cortadorBusqueda = '';
+                    }
+
+                    this.cortadoresSyncMessage = '';
+
+                    const sincronizacion = await this.sincronizarCortadores(false);
+
+                    if (!sincronizacion || sincronizacion.offline) {
+                        this.cortadorMensaje = 'Cortador eliminado en este dispositivo; se sincronizará cuando haya conexión.';
+                    } else if (sincronizacion.authFailed) {
+                        this.cortadorMensaje = 'Cortador eliminado en este dispositivo; vuelva a iniciar sesión para sincronizarlo.';
+                    } else if (sincronizacion.failed > 0 || this.cortadoresPendientes > 0) {
+                        this.cortadorMensaje = 'Cortador eliminado; quedó pendiente de sincronizar y se reintentará automáticamente.';
+                    } else {
+                        this.cortadorMensaje = 'Cortador eliminado y sincronizado.';
+                    }
+                },
+
                 async refrescarPendientes() {
                     try {
                         this.pendientes = await window.OfflineSync.countForRole('supervisor');
@@ -691,20 +1125,23 @@
 
                 agregarCedula() {
                     this.error = '';
-                    const cedula = String(this.cedulaInput || '').replace(/\D/g, '').trim();
+                    const buscado = String(this.cortadorSeleccionado || this.cortadorBusqueda || '').trim();
+                    const cortador = this.cortadorPorCedula(buscado);
 
-                    if (!cedula) {
-                        this.error = 'Escriba un número de cédula válido.';
+                    if (!cortador) {
+                        this.error = 'Seleccione un cortador de la lista.';
                         return;
                     }
 
-                    if (this.cedulas.includes(cedula)) {
-                        this.error = 'La cédula ' + cedula + ' ya fue agregada.';
+                    if (this.cedulas.includes(cortador.cedula)) {
+                        this.error = 'La cédula ' + cortador.cedula + ' ya fue agregada.';
                         return;
                     }
 
-                    this.cedulas.push(cedula);
-                    this.cedulaInput = '';
+                    this.cedulas.push(cortador.cedula);
+                    this.cortadorSeleccionado = '';
+                    this.cortadorBusqueda = '';
+                    this.cortadorListaAbierta = false;
                 },
 
                 quitarCedula(index) {
@@ -742,6 +1179,15 @@
 
                     if (this.cedulas.length === 0) {
                         this.error = 'Agregue al menos una cédula de cortador.';
+                        return;
+                    }
+
+                    const cedulaFueraCatalogo = this.cedulas.find(
+                        (cedula) => !this.cortadorPorCedula(cedula)
+                    );
+
+                    if (cedulaFueraCatalogo) {
+                        this.error = 'La cédula ' + cedulaFueraCatalogo + ' no está en el catálogo de cortadores.';
                         return;
                     }
 
@@ -809,7 +1255,9 @@
                         this.numeroLote = '';
                         this.loteBusqueda = '';
                         this.loteListaAbierta = false;
-                        this.cedulaInput = '';
+                        this.cortadorSeleccionado = '';
+                        this.cortadorBusqueda = '';
+                        this.cortadorListaAbierta = false;
                         this.cedulas = [];
                         this.payloadPendiente = '';
                         this.datosPendientes = null;
@@ -922,7 +1370,9 @@
                     this.numeroLote = '';
                     this.loteBusqueda = '';
                     this.loteListaAbierta = false;
-                    this.cedulaInput = '';
+                    this.cortadorSeleccionado = '';
+                    this.cortadorBusqueda = '';
+                    this.cortadorListaAbierta = false;
                     this.cedulas = [];
                     this.payloadPendiente = '';
                     this.datosPendientes = null;

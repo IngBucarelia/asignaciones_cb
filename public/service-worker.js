@@ -9,7 +9,7 @@
  */
 'use strict';
 
-const CACHE_VERSION = 'cosecha-cb-v18';
+const CACHE_VERSION = 'cosecha-cb-v19';
 const CACHE_NAME = 'cosecha-cb-cache-' + CACHE_VERSION;
 const LAST_NAVIGATION_KEY = 'cosecha-cb-last-navigation';
 
@@ -21,6 +21,7 @@ const PRECACHE_PATHS = [
     './js/nfc-encryption.js?v=15',
     './js/offline-sync.js?v=16',
     './js/offline-lotes.js?v=15',
+    './js/offline-cortadores.js?v=19',
     './js/pwa-update.js?v=17',
     './js/vendor/alpine.min.js?v=14',
     './js/vendor/tailwindcss.js?v=14',
